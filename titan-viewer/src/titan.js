@@ -1,56 +1,144 @@
 import * as THREE from 'three';
 
 /**
- * Original "Rift Titan" — AoT-inspired fleshy humanoid.
- * Thick skin covering most of the body; bone only subtle under flesh.
+ * Original fleshy "Rift Titan" with an animatable joint hierarchy.
  */
 export function createRiftTitan() {
   const m = makeMaterials();
   const root = new THREE.Group();
   root.name = 'RiftTitan';
 
-  const torso = buildTorso(m);
-  torso.position.y = 3.25;
-  root.add(torso);
+  const hips = new THREE.Group();
+  hips.name = 'hips';
+  hips.position.y = 1.55;
+  root.add(hips);
 
-  const head = buildHead(m);
-  head.position.set(0, 6.4, 0.35);
-  head.scale.setScalar(1.12);
-  head.rotation.x = -0.06;
-  root.add(head);
+  // ——— Torso ———
+  const torso = new THREE.Group();
+  torso.name = 'torso';
+  torso.position.y = 1.55;
+  hips.add(torso);
+  const { chest, belly } = fillTorso(torso, m);
 
-  const leftArm = buildArm(m, -1);
-  leftArm.position.set(-1.65, 5.35, 0.3);
-  leftArm.rotation.set(0.28, 0, 0.2);
-  root.add(leftArm);
+  const neck = new THREE.Group();
+  neck.name = 'neck';
+  neck.position.set(0, 1.95, 0.08);
+  torso.add(neck);
+  fillNeck(neck, m);
 
-  const rightArm = buildArm(m, 1);
-  rightArm.position.set(1.65, 5.35, 0.3);
-  rightArm.rotation.set(0.35, 0, -0.26);
-  root.add(rightArm);
+  const head = new THREE.Group();
+  head.name = 'head';
+  head.position.set(0, 0.72, 0.18);
+  head.scale.setScalar(1.08);
+  neck.add(head);
+  fillHead(head, m);
 
-  const leftLeg = buildLeg(m, -1);
-  leftLeg.position.set(-0.48, 1.45, 0.1);
-  leftLeg.rotation.set(0.05, 0.08, 0.04);
-  root.add(leftLeg);
+  // ——— Arms ———
+  const leftArm = buildArmChain(m, -1);
+  leftArm.shoulder.position.set(-1.35, 1.85, 0.15);
+  torso.add(leftArm.shoulder);
 
-  const rightLeg = buildLeg(m, 1);
-  rightLeg.position.set(0.5, 1.45, 0.0);
-  rightLeg.rotation.set(0.02, -0.06, -0.06);
-  root.add(rightLeg);
+  const rightArm = buildArmChain(m, 1);
+  rightArm.shoulder.position.set(1.35, 1.85, 0.15);
+  torso.add(rightArm.shoulder);
 
-  root.rotation.x = 0.04;
+  // ——— Legs ———
+  const leftLeg = buildLegChain(m, -1);
+  leftLeg.thigh.position.set(-0.48, -0.05, 0.08);
+  hips.add(leftLeg.thigh);
 
-  return {
+  const rightLeg = buildLegChain(m, 1);
+  rightLeg.thigh.position.set(0.48, -0.05, 0.0);
+  hips.add(rightLeg.thigh);
+
+  const joints = {
     root,
-    breathParts: {
-      chest: torso.userData.chest,
-      belly: torso.userData.belly,
-      head,
-      leftArm,
-      rightArm,
+    hips,
+    torso,
+    neck,
+    head,
+    chest,
+    belly,
+    L: {
+      shoulder: leftArm.shoulder,
+      upper: leftArm.upper,
+      forearm: leftArm.forearm,
+      hand: leftArm.hand,
+      thigh: leftLeg.thigh,
+      shin: leftLeg.shin,
+      foot: leftLeg.foot,
+    },
+    R: {
+      shoulder: rightArm.shoulder,
+      upper: rightArm.upper,
+      forearm: rightArm.forearm,
+      hand: rightArm.hand,
+      thigh: rightLeg.thigh,
+      shin: rightLeg.shin,
+      foot: rightLeg.foot,
     },
   };
+
+  // Capture bind pose
+  const bind = captureBind(joints);
+  resetToBind(joints, bind);
+
+  return { root, joints, bind, chest, belly };
+}
+
+function captureBind(joints) {
+  const take = (obj) => ({
+    px: obj.position.x,
+    py: obj.position.y,
+    pz: obj.position.z,
+    rx: obj.rotation.x,
+    ry: obj.rotation.y,
+    rz: obj.rotation.z,
+  });
+  return {
+    root: take(joints.root),
+    hips: take(joints.hips),
+    torso: take(joints.torso),
+    neck: take(joints.neck),
+    head: take(joints.head),
+    L: {
+      shoulder: take(joints.L.shoulder),
+      upper: take(joints.L.upper),
+      forearm: take(joints.L.forearm),
+      hand: take(joints.L.hand),
+      thigh: take(joints.L.thigh),
+      shin: take(joints.L.shin),
+      foot: take(joints.L.foot),
+    },
+    R: {
+      shoulder: take(joints.R.shoulder),
+      upper: take(joints.R.upper),
+      forearm: take(joints.R.forearm),
+      hand: take(joints.R.hand),
+      thigh: take(joints.R.thigh),
+      shin: take(joints.R.shin),
+      foot: take(joints.R.foot),
+    },
+  };
+}
+
+export function resetToBind(joints, bind) {
+  const apply = (obj, b) => {
+    obj.position.set(b.px, b.py, b.pz);
+    obj.rotation.set(b.rx, b.ry, b.rz);
+  };
+  apply(joints.root, bind.root);
+  apply(joints.hips, bind.hips);
+  apply(joints.torso, bind.torso);
+  apply(joints.neck, bind.neck);
+  apply(joints.head, bind.head);
+  for (const side of ['L', 'R']) {
+    for (const key of Object.keys(bind[side])) {
+      apply(joints[side][key], bind[side][key]);
+    }
+  }
+  if (joints.chest) joints.chest.scale.set(1.1, 1.35, 0.88);
+  if (joints.belly) joints.belly.scale.set(1, 1, 1);
 }
 
 function makeMaterials() {
@@ -58,11 +146,9 @@ function makeMaterials() {
     skin: std(0xc9927e, 0.82),
     skinSoft: std(0xd4a090, 0.88),
     skinPale: std(0xdfb4a2, 0.78),
-    muscleHint: std(0xb87060, 0.72), // soft under-skin warmth, not raw meat
+    muscleHint: std(0xb87060, 0.72),
     crease: std(0xa06858, 0.85),
     deep: std(0x7a4038, 0.7),
-    sinew: std(0xb87068, 0.55),
-    boneHint: std(0xcfc0ae, 0.62, 0.03), // rare peek only
     gum: std(0x8a2e3a, 0.55),
     tooth: std(0xf2ebe0, 0.32, 0.06),
     sclera: std(0xf7f2ea, 0.28),
@@ -94,24 +180,119 @@ function add(parent, geo, material, { pos, rot, scale, cast = true, recv = true 
   return mesh;
 }
 
-/* ═══════════════ HEAD — fleshy ═══════════════ */
+/* ─── Mesh fillers ─── */
 
-function buildHead(m) {
-  const g = new THREE.Group();
+function fillTorso(torso, m) {
+  const chest = add(torso, new THREE.SphereGeometry(1.15, 36, 28), m.skin, {
+    pos: [0, 0.15, 0],
+    scale: [1.1, 1.35, 0.88],
+  });
+  add(torso, new THREE.SphereGeometry(1.0, 28, 22), m.skinSoft, {
+    pos: [0, 0.15, -0.25],
+    scale: [1.05, 1.25, 0.7],
+  });
+  [-1, 1].forEach((s) => {
+    add(torso, new THREE.SphereGeometry(0.55, 20, 16), m.skinPale, {
+      pos: [s * 0.45, 0.5, 0.55],
+      scale: [1.25, 1.0, 0.55],
+    });
+    add(torso, new THREE.SphereGeometry(0.2, 12, 10), m.muscleHint, {
+      pos: [s * 0.42, 0.35, 0.72],
+      scale: [1.0, 0.7, 0.4],
+      cast: false,
+    });
+  });
+  add(torso, new THREE.BoxGeometry(0.06, 0.7, 0.12), m.crease, {
+    pos: [0, 0.45, 0.7],
+    cast: false,
+  });
+  for (let i = 0; i < 3; i++) {
+    add(torso, new THREE.TorusGeometry(0.85 - i * 0.06, 0.018, 6, 28, Math.PI * 0.9), m.crease, {
+      pos: [0, 0.6 - i * 0.22, 0.35],
+      rot: [Math.PI / 2 + 0.1, 0, 0],
+      scale: [1.05, 0.55, 1],
+      cast: false,
+    });
+  }
 
-  // Thick skull flesh
+  const belly = new THREE.Group();
+  belly.position.set(0, -1.05, 0.15);
+  torso.add(belly);
+  add(belly, new THREE.SphereGeometry(0.78, 28, 22), m.skinSoft, {
+    pos: [0, 0.08, 0.12],
+    scale: [1.0, 1.05, 0.82],
+  });
+  const pads = [
+    [-0.22, 0.4, 0.55], [0.22, 0.4, 0.55],
+    [-0.24, 0.05, 0.58], [0.24, 0.05, 0.58],
+    [-0.2, -0.28, 0.52], [0.2, -0.28, 0.52],
+  ];
+  pads.forEach(([x, y, z]) => {
+    add(belly, new THREE.SphereGeometry(0.2, 14, 12), m.skinPale, {
+      pos: [x, y, z],
+      scale: [1.15, 0.9, 0.45],
+    });
+  });
+  [-1, 1].forEach((s) => {
+    add(belly, new THREE.SphereGeometry(0.4, 16, 12), m.skin, {
+      pos: [s * 0.7, 0.0, 0.05],
+      scale: [0.65, 1.35, 0.8],
+    });
+  });
+
+  add(torso, new THREE.CapsuleGeometry(0.07, 0.9, 4, 8), m.skinPale, {
+    pos: [-0.48, 1.1, 0.35],
+    rot: [0.1, 0.15, 0.22],
+  });
+  add(torso, new THREE.CapsuleGeometry(0.07, 0.9, 4, 8), m.skinPale, {
+    pos: [0.48, 1.1, 0.35],
+    rot: [0.1, -0.15, -0.22],
+  });
+  [-1, 1].forEach((s) => {
+    add(torso, new THREE.SphereGeometry(0.42, 16, 12), m.skin, {
+      pos: [s * 0.55, 1.05, -0.05],
+      scale: [1.2, 0.75, 1.0],
+    });
+    add(torso, new THREE.SphereGeometry(0.48, 16, 12), m.skinSoft, {
+      pos: [s * 0.95, 0.1, -0.1],
+      scale: [0.55, 1.4, 0.75],
+    });
+  });
+  add(torso, new THREE.CylinderGeometry(0.75, 0.9, 0.5, 18), m.skin, {
+    pos: [0, -1.55, 0.05],
+  });
+  add(torso, new THREE.SphereGeometry(0.85, 22, 16), m.skinSoft, {
+    pos: [0, -1.85, 0.05],
+    scale: [1.25, 0.55, 0.95],
+  });
+
+  return { chest, belly };
+}
+
+function fillNeck(neck, m) {
+  // Tall fleshy column bridging traps → head (avoids black gap)
+  add(neck, new THREE.CylinderGeometry(0.34, 0.55, 1.05, 18), m.skin, {
+    pos: [0, 0.15, 0.02],
+  });
+  add(neck, new THREE.SphereGeometry(0.48, 16, 12), m.skinSoft, {
+    pos: [0, -0.15, 0.08],
+    scale: [1.05, 0.7, 0.9],
+  });
+  add(neck, new THREE.SphereGeometry(0.4, 16, 12), m.skinPale, {
+    pos: [0, 0.35, 0.1],
+    scale: [0.9, 0.85, 0.75],
+  });
+}
+
+function fillHead(g, m) {
   add(g, new THREE.SphereGeometry(0.62, 40, 32), m.skin, {
     pos: [0, 0.35, -0.05],
     scale: [0.98, 1.18, 1.05],
   });
-
-  // Soft face volume
   add(g, new THREE.SphereGeometry(0.5, 28, 22), m.skinSoft, {
     pos: [0, 0.15, 0.28],
     scale: [0.95, 1.0, 0.75],
   });
-
-  // Fleshy brow mound (not bone slab)
   add(g, new THREE.SphereGeometry(0.4, 20, 14), m.skin, {
     pos: [0, 0.48, 0.42],
     scale: [1.2, 0.5, 0.75],
@@ -127,60 +308,6 @@ function buildHead(m) {
     });
   });
 
-  buildEyes(g, m);
-  buildNose(g, m);
-  buildMouth(g, m);
-
-  // Chubby cheeks
-  [-1, 1].forEach((s) => {
-    add(g, new THREE.SphereGeometry(0.24, 14, 12), m.skinSoft, {
-      pos: [s * 0.44, 0.0, 0.35],
-      scale: [0.7, 1.15, 0.95],
-    });
-  });
-
-  // Thick temples / jaw hinge flesh
-  [-1, 1].forEach((s) => {
-    add(g, new THREE.SphereGeometry(0.2, 12, 10), m.skin, {
-      pos: [s * 0.55, 0.05, 0.02],
-      scale: [0.6, 1.3, 0.9],
-    });
-  });
-
-  [-1, 1].forEach((s) => {
-    add(g, new THREE.SphereGeometry(0.15, 10, 10), m.skinPale, {
-      pos: [s * 0.6, 0.18, -0.02],
-      scale: [0.28, 1.15, 0.7],
-    });
-  });
-
-  // Soft scalp tufts (flesh strands, not spikes)
-  [-0.55, -0.2, 0.2, 0.55].forEach((a, i) => {
-    add(g, new THREE.CapsuleGeometry(0.035, 0.28 + (i % 2) * 0.1, 4, 6), m.skin, {
-      pos: [Math.sin(a) * 0.28, 0.9, -0.15 + Math.cos(a) * 0.12],
-      rot: [0.75, 0, a * 0.25],
-    });
-  });
-
-  // Thick neck — meaty column
-  add(g, new THREE.CylinderGeometry(0.32, 0.48, 0.7, 18), m.skin, {
-    pos: [0, -0.62, -0.02],
-  });
-  add(g, new THREE.SphereGeometry(0.38, 16, 12), m.skinSoft, {
-    pos: [0, -0.55, 0.12],
-    scale: [0.85, 0.9, 0.7],
-  });
-  [-1, 1].forEach((s) => {
-    add(g, new THREE.CapsuleGeometry(0.06, 0.4, 4, 6), m.crease, {
-      pos: [s * 0.2, -0.58, 0.18],
-      rot: [0.2, 0, s * 0.15],
-    });
-  });
-
-  return g;
-}
-
-function buildEyes(g, m) {
   [-1, 1].forEach((s) => {
     add(g, new THREE.SphereGeometry(0.15, 14, 12), m.deep, {
       pos: [s * 0.26, 0.28, 0.5],
@@ -192,10 +319,6 @@ function buildEyes(g, m) {
       scale: [1.15, 0.5, 0.7],
       rot: [0.3, s * -0.06, 0],
     });
-    add(g, new THREE.CapsuleGeometry(0.022, 0.18, 4, 6), m.skinPale, {
-      pos: [s * 0.26, 0.18, 0.62],
-      rot: [0.25, 0, Math.PI / 2],
-    });
     add(g, new THREE.SphereGeometry(0.09, 16, 14), m.sclera, {
       pos: [s * 0.26, 0.26, 0.58],
       scale: [1.05, 0.88, 0.78],
@@ -206,7 +329,7 @@ function buildEyes(g, m) {
     });
     add(g, new THREE.SphereGeometry(0.022, 10, 8), m.pupil, {
       pos: [s * 0.24, 0.25, 0.7],
-      scale: [0.75, 1.0, 0.4],
+      scale: [0.75, 1, 0.4],
       cast: false,
     });
     add(g, new THREE.SphereGeometry(0.012, 8, 8), m.highlight, {
@@ -214,9 +337,7 @@ function buildEyes(g, m) {
       cast: false,
     });
   });
-}
 
-function buildNose(g, m) {
   add(g, new THREE.CapsuleGeometry(0.05, 0.26, 4, 8), m.skinPale, {
     pos: [0, 0.12, 0.7],
     rot: [-0.4, 0, 0],
@@ -225,28 +346,11 @@ function buildNose(g, m) {
     pos: [0, -0.02, 0.78],
     scale: [1.2, 0.65, 0.95],
   });
-  [-1, 1].forEach((s) => {
-    add(g, new THREE.SphereGeometry(0.028, 8, 8), m.deep, {
-      pos: [s * 0.04, -0.05, 0.84],
-      scale: [1, 0.7, 0.8],
-      cast: false,
-    });
-  });
-}
 
-function buildMouth(g, m) {
   add(g, new THREE.CapsuleGeometry(0.045, 0.52, 4, 8), m.lip, {
     pos: [0, -0.06, 0.72],
     rot: [0.15, 0, Math.PI / 2],
   });
-  [-1, 1].forEach((s) => {
-    add(g, new THREE.SphereGeometry(0.06, 10, 8), m.lip, {
-      pos: [s * 0.3, -0.1, 0.7],
-      scale: [0.9, 1.1, 0.7],
-    });
-  });
-
-  // Fleshy jaw / underbite — soft volume
   add(g, new THREE.SphereGeometry(0.48, 22, 16), m.skin, {
     pos: [0, -0.4, 0.3],
     scale: [0.95, 0.75, 0.95],
@@ -259,7 +363,6 @@ function buildMouth(g, m) {
     pos: [0, -0.68, 0.5],
     rot: [Math.PI + 0.15, 0, 0],
   });
-
   add(g, new THREE.BoxGeometry(0.48, 0.16, 0.24), m.deep, {
     pos: [0, -0.15, 0.62],
     cast: false,
@@ -268,11 +371,6 @@ function buildMouth(g, m) {
     pos: [0, -0.07, 0.64],
     cast: false,
   });
-  add(g, new THREE.BoxGeometry(0.46, 0.05, 0.18), m.gum, {
-    pos: [0, -0.24, 0.64],
-    cast: false,
-  });
-
   const upperH = [0.08, 0.1, 0.09, 0.14, 0.1, 0.13, 0.09, 0.1, 0.08];
   upperH.forEach((h, i) => {
     add(g, new THREE.ConeGeometry(0.026, h, 5), m.tooth, {
@@ -287,195 +385,78 @@ function buildMouth(g, m) {
       rot: [-0.08, 0, (i - 3.5) * -0.02],
     });
   });
+
+  [-1, 1].forEach((s) => {
+    add(g, new THREE.SphereGeometry(0.24, 14, 12), m.skinSoft, {
+      pos: [s * 0.44, 0.0, 0.35],
+      scale: [0.7, 1.15, 0.95],
+    });
+    add(g, new THREE.SphereGeometry(0.15, 10, 10), m.skinPale, {
+      pos: [s * 0.6, 0.18, -0.02],
+      scale: [0.28, 1.15, 0.7],
+    });
+  });
+  [-0.55, -0.2, 0.2, 0.55].forEach((a, i) => {
+    add(g, new THREE.CapsuleGeometry(0.035, 0.28 + (i % 2) * 0.1, 4, 6), m.skin, {
+      pos: [Math.sin(a) * 0.28, 0.9, -0.15 + Math.cos(a) * 0.12],
+      rot: [0.75, 0, a * 0.25],
+    });
+  });
 }
 
-/* ═══════════════ TORSO — thick flesh ═══════════════ */
-
-function buildTorso(m) {
-  const g = new THREE.Group();
-
-  // Soft bulk ribcage under thick skin (no exposed arches)
-  const chest = add(g, new THREE.SphereGeometry(1.15, 36, 28), m.skin, {
-    pos: [0, 1.0, 0.0],
-    scale: [1.1, 1.35, 0.88],
-  });
-  g.userData.chest = chest;
-
-  // Soft back flesh
-  add(g, new THREE.SphereGeometry(1.0, 28, 22), m.skinSoft, {
-    pos: [0, 1.0, -0.25],
-    scale: [1.05, 1.25, 0.7],
-  });
-
-  // Heavy pecs — soft skin mounds
-  [-1, 1].forEach((s) => {
-    add(g, new THREE.SphereGeometry(0.55, 20, 16), m.skinPale, {
-      pos: [s * 0.45, 1.35, 0.55],
-      scale: [1.25, 1.0, 0.55],
-    });
-    add(g, new THREE.SphereGeometry(0.2, 12, 10), m.muscleHint, {
-      pos: [s * 0.42, 1.2, 0.72],
-      scale: [1.0, 0.7, 0.4],
-      cast: false,
-    });
-  });
-  // Soft cleavage crease only
-  add(g, new THREE.BoxGeometry(0.06, 0.7, 0.12), m.crease, {
-    pos: [0, 1.3, 0.7],
-    cast: false,
-  });
-
-  // Subtle under-skin rib hint (barely visible grooves, not bone rings)
-  for (let i = 0; i < 3; i++) {
-    add(g, new THREE.TorusGeometry(0.85 - i * 0.06, 0.018, 6, 28, Math.PI * 0.9), m.crease, {
-      pos: [0, 1.45 - i * 0.22, 0.35],
-      rot: [Math.PI / 2 + 0.1, 0, 0],
-      scale: [1.05, 0.55, 1],
-      cast: false,
-    });
-  }
-
-  // Soft belly — volume & life
-  const belly = new THREE.Group();
-  belly.position.set(0, -0.25, 0.15);
-
-  add(belly, new THREE.SphereGeometry(0.78, 28, 22), m.skinSoft, {
-    pos: [0, 0.08, 0.12],
-    scale: [1.0, 1.05, 0.82],
-  });
-  // Soft ab suggestions as skin ridges, not raw meat cubes
-  const pads = [
-    [-0.22, 0.4, 0.55], [0.22, 0.4, 0.55],
-    [-0.24, 0.05, 0.58], [0.24, 0.05, 0.58],
-    [-0.2, -0.28, 0.52], [0.2, -0.28, 0.52],
-  ];
-  pads.forEach(([x, y, z]) => {
-    add(belly, new THREE.SphereGeometry(0.2, 14, 12), m.skinPale, {
-      pos: [x, y, z],
-      scale: [1.15, 0.9, 0.45],
-    });
-  });
-  add(belly, new THREE.BoxGeometry(0.04, 1.0, 0.06), m.crease, {
-    pos: [0, 0.05, 0.65],
-    cast: false,
-  });
-
-  // Soft love-handle / oblique volume
-  [-1, 1].forEach((s) => {
-    add(belly, new THREE.SphereGeometry(0.4, 16, 12), m.skin, {
-      pos: [s * 0.7, 0.0, 0.05],
-      scale: [0.65, 1.35, 0.8],
-    });
-  });
-
-  g.add(belly);
-  g.userData.belly = belly;
-
-  // Soft collarbone hint under skin (fleshy ridge, not bone stick)
-  add(g, new THREE.CapsuleGeometry(0.07, 0.9, 4, 8), m.skinPale, {
-    pos: [-0.48, 1.95, 0.35],
-    rot: [0.1, 0.15, 0.22],
-  });
-  add(g, new THREE.CapsuleGeometry(0.07, 0.9, 4, 8), m.skinPale, {
-    pos: [0.48, 1.95, 0.35],
-    rot: [0.1, -0.15, -0.22],
-  });
-
-  // Meaty traps / shoulders into neck
-  [-1, 1].forEach((s) => {
-    add(g, new THREE.SphereGeometry(0.42, 16, 12), m.skin, {
-      pos: [s * 0.55, 1.9, -0.05],
-      scale: [1.2, 0.75, 1.0],
-    });
-  });
-
-  // Soft lat bulk
-  [-1, 1].forEach((s) => {
-    add(g, new THREE.SphereGeometry(0.48, 16, 12), m.skinSoft, {
-      pos: [s * 0.95, 0.95, -0.1],
-      scale: [0.55, 1.4, 0.75],
-    });
-  });
-
-  // Thick waist
-  add(g, new THREE.CylinderGeometry(0.75, 0.9, 0.65, 18), m.skin, {
-    pos: [0, -1.05, 0.05],
-  });
-
-  // Soft pelvis / hip flesh (no bone discs)
-  add(g, new THREE.SphereGeometry(0.85, 22, 16), m.skinSoft, {
-    pos: [0, -1.45, 0.05],
-    scale: [1.25, 0.65, 0.95],
-  });
-  [-1, 1].forEach((s) => {
-    add(g, new THREE.SphereGeometry(0.35, 14, 12), m.skin, {
-      pos: [s * 0.7, -1.35, 0.15],
-      scale: [0.9, 0.7, 0.85],
-    });
-  });
-
-  // Soft spine furrow only (no bone knobs)
-  for (let i = 0; i < 6; i++) {
-    add(g, new THREE.SphereGeometry(0.06, 8, 8), m.crease, {
-      pos: [0, 1.7 - i * 0.35, -0.7],
-      cast: false,
-    });
-  }
-
-  return g;
-}
-
-/* ═══════════════ ARMS — soft / thick ═══════════════ */
-
-function buildArm(m, side) {
-  const g = new THREE.Group();
+function buildArmChain(m, side) {
   const s = side;
-
-  add(g, new THREE.SphereGeometry(0.36, 16, 14), m.skinPale, {
-    pos: [0, 0.02, 0.02],
+  const shoulder = new THREE.Group();
+  shoulder.name = s < 0 ? 'L_shoulder' : 'R_shoulder';
+  add(shoulder, new THREE.SphereGeometry(0.36, 16, 14), m.skinPale, {
     scale: [1.15, 1.0, 1.1],
   });
 
-  add(g, new THREE.CapsuleGeometry(0.26, 1.55, 8, 14), m.skin, {
-    pos: [0, -1.0, 0.08],
+  const upper = new THREE.Group();
+  upper.name = s < 0 ? 'L_upper' : 'R_upper';
+  upper.position.set(s * 0.05, -0.15, 0);
+  shoulder.add(upper);
+  add(upper, new THREE.CapsuleGeometry(0.26, 1.35, 8, 14), m.skin, {
+    pos: [0, -0.75, 0.05],
   });
-  add(g, new THREE.SphereGeometry(0.24, 14, 12), m.skinSoft, {
-    pos: [s * 0.02, -0.7, 0.22],
+  add(upper, new THREE.SphereGeometry(0.24, 14, 12), m.skinSoft, {
+    pos: [s * 0.02, -0.5, 0.2],
     scale: [0.95, 1.3, 0.9],
   });
 
-  add(g, new THREE.SphereGeometry(0.16, 12, 10), m.skinPale, {
-    pos: [0, -1.95, 0.12],
+  const forearm = new THREE.Group();
+  forearm.name = s < 0 ? 'L_forearm' : 'R_forearm';
+  forearm.position.set(0, -1.55, 0.08);
+  upper.add(forearm);
+  add(forearm, new THREE.SphereGeometry(0.15, 12, 10), m.skinPale);
+  add(forearm, new THREE.CapsuleGeometry(0.2, 1.2, 6, 12), m.skin, {
+    pos: [0, -0.75, 0.08],
   });
-
-  add(g, new THREE.CapsuleGeometry(0.2, 1.4, 6, 12), m.skin, {
-    pos: [0, -2.8, 0.2],
-    rot: [0.18, 0, 0],
-  });
-  // Soft forearm flesh, not sinew cords
-  add(g, new THREE.SphereGeometry(0.18, 12, 10), m.skinSoft, {
-    pos: [0, -2.5, 0.28],
+  add(forearm, new THREE.SphereGeometry(0.18, 12, 10), m.skinSoft, {
+    pos: [0, -0.55, 0.18],
     scale: [0.9, 1.2, 0.75],
   });
 
-  const hand = buildHand(m, s);
-  hand.position.set(0, -3.7, 0.4);
-  hand.rotation.set(0.3, 0, s * 0.1);
-  g.add(hand);
+  const hand = new THREE.Group();
+  hand.name = s < 0 ? 'L_hand' : 'R_hand';
+  hand.position.set(0, -1.55, 0.15);
+  forearm.add(hand);
+  fillHand(hand, m, s);
 
-  return g;
+  // Rest pose: slight hang
+  shoulder.rotation.set(0.15, 0, s * 0.18);
+  upper.rotation.set(0.12, 0, 0);
+  forearm.rotation.set(0.15, 0, 0);
+
+  return { shoulder, upper, forearm, hand };
 }
 
-function buildHand(m, side) {
-  const g = new THREE.Group();
-  const s = side;
-
+function fillHand(g, m, s) {
   add(g, new THREE.BoxGeometry(0.32, 0.42, 0.16), m.skinSoft);
   add(g, new THREE.SphereGeometry(0.14, 10, 8), m.skin, {
     pos: [0, 0.05, 0.02],
     scale: [1.2, 0.8, 0.9],
   });
-
   for (let i = 0; i < 4; i++) {
     const f = new THREE.Group();
     f.position.set(s * (-0.1 + i * 0.065), -0.28, 0.02);
@@ -487,7 +468,6 @@ function buildHand(m, side) {
     });
     g.add(f);
   }
-
   const thumb = new THREE.Group();
   thumb.position.set(s * -0.18, 0.0, 0.05);
   thumb.rotation.set(0.3, 0, s * 1.0);
@@ -497,54 +477,49 @@ function buildHand(m, side) {
     rot: [0.35, 0, 0],
   });
   g.add(thumb);
-
-  return g;
 }
 
-/* ═══════════════ LEGS — thick thighs ═══════════════ */
-
-function buildLeg(m, side) {
-  const g = new THREE.Group();
+function buildLegChain(m, side) {
   const s = side;
-
-  // Thick thigh meat
-  add(g, new THREE.CapsuleGeometry(0.42, 1.4, 8, 16), m.skin, {
-    pos: [s * 0.04, -0.85, 0.05],
+  const thigh = new THREE.Group();
+  thigh.name = s < 0 ? 'L_thigh' : 'R_thigh';
+  add(thigh, new THREE.CapsuleGeometry(0.42, 1.25, 8, 16), m.skin, {
+    pos: [0, -0.7, 0.05],
   });
-  add(g, new THREE.SphereGeometry(0.38, 16, 12), m.skinSoft, {
-    pos: [s * 0.06, -0.4, 0.22],
+  add(thigh, new THREE.SphereGeometry(0.38, 16, 12), m.skinSoft, {
+    pos: [s * 0.04, -0.3, 0.2],
     scale: [1.05, 1.35, 0.85],
   });
-  add(g, new THREE.SphereGeometry(0.28, 12, 10), m.skinPale, {
-    pos: [s * 0.08, -0.85, -0.15],
-    scale: [0.9, 1.25, 0.75],
-  });
 
-  add(g, new THREE.SphereGeometry(0.22, 12, 10), m.skinPale, {
-    pos: [s * 0.05, -1.7, 0.12],
+  const shin = new THREE.Group();
+  shin.name = s < 0 ? 'L_shin' : 'R_shin';
+  shin.position.set(0, -1.55, 0.05);
+  thigh.add(shin);
+  add(shin, new THREE.SphereGeometry(0.22, 12, 10), m.skinPale);
+  add(shin, new THREE.CapsuleGeometry(0.26, 1.2, 6, 14), m.skin, {
+    pos: [0, -0.7, 0],
   });
-
-  // Soft calf / shin under skin
-  add(g, new THREE.CapsuleGeometry(0.26, 1.35, 6, 14), m.skin, {
-    pos: [s * 0.05, -2.55, 0.0],
-  });
-  add(g, new THREE.SphereGeometry(0.28, 14, 12), m.skinSoft, {
-    pos: [s * 0.05, -2.25, -0.15],
+  add(shin, new THREE.SphereGeometry(0.28, 14, 12), m.skinSoft, {
+    pos: [0, -0.45, -0.15],
     scale: [0.95, 1.35, 0.85],
   });
 
-  add(g, new THREE.SphereGeometry(0.14, 10, 8), m.skinPale, {
-    pos: [s * 0.05, -3.35, 0.02],
-  });
-  add(g, new THREE.BoxGeometry(0.36, 0.18, 0.75), m.skin, {
-    pos: [s * 0.05, -3.5, 0.22],
+  const foot = new THREE.Group();
+  foot.name = s < 0 ? 'L_foot' : 'R_foot';
+  foot.position.set(0, -1.45, 0.05);
+  shin.add(foot);
+  add(foot, new THREE.SphereGeometry(0.14, 10, 8), m.skinPale);
+  add(foot, new THREE.BoxGeometry(0.36, 0.18, 0.75), m.skin, {
+    pos: [0, -0.12, 0.2],
   });
   for (let i = 0; i < 4; i++) {
-    add(g, new THREE.CapsuleGeometry(0.03, 0.14, 4, 6), m.skinPale, {
-      pos: [s * (-0.1 + i * 0.065), -3.52, 0.58],
+    add(foot, new THREE.CapsuleGeometry(0.03, 0.14, 4, 6), m.skinPale, {
+      pos: [s * (-0.1 + i * 0.065), -0.14, 0.55],
       rot: [Math.PI / 2, 0, 0],
     });
   }
 
-  return g;
+  thigh.rotation.set(0.04, s * 0.06, s * 0.04);
+
+  return { thigh, shin, foot };
 }

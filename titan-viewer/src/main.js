@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createRiftTitan } from './titan.js';
+import { createAnimator, CLIPS } from './animations.js';
 
 const canvas = document.getElementById('scene');
 
@@ -23,14 +24,14 @@ scene.background = new THREE.Color(0x07070c);
 scene.fog = new THREE.FogExp2(0x07070c, 0.024);
 
 const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 0.1, 120);
-camera.position.set(8.8, 5.0, 15.8);
+camera.position.set(9.2, 5.2, 16.2);
 
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
 controls.minDistance = 4.5;
 controls.maxDistance = 32;
-controls.target.set(0, 4.0, 0);
+controls.target.set(0, 3.8, 0);
 controls.maxPolarAngle = Math.PI * 0.82;
 controls.minPolarAngle = 0.2;
 controls.update();
@@ -63,7 +64,6 @@ const fill = new THREE.PointLight(0xd47858, 16, 32, 2);
 fill.position.set(-2.8, 3.5, 5.5);
 scene.add(fill);
 
-// Face key — readable eyes / teeth
 const faceLight = new THREE.SpotLight(0xffd8c0, 28, 18, 0.35, 0.45, 1.4);
 faceLight.position.set(1.5, 8.2, 6.5);
 faceLight.target.position.set(0, 6.6, 0.5);
@@ -90,9 +90,38 @@ ring.rotation.x = -Math.PI / 2;
 ring.position.y = 0.01;
 scene.add(ring);
 
-const { root: titan, breathParts } = createRiftTitan();
+const { root: titan, joints, bind } = createRiftTitan();
 titan.position.y = 0.05;
 scene.add(titan);
+
+const animator = createAnimator(joints, bind);
+
+// ——— Animation UI ———
+const buttonsEl = document.getElementById('anim-buttons');
+const statusEl = document.getElementById('anim-status');
+const buttonMap = new Map();
+
+CLIPS.forEach((clip) => {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'anim-btn' + (clip.id === 'idle' ? ' active' : '');
+  btn.textContent = clip.name;
+  btn.dataset.id = clip.id;
+  btn.addEventListener('click', () => {
+    animator.play(clip.id);
+    setActive(clip.id);
+  });
+  buttonsEl.appendChild(btn);
+  buttonMap.set(clip.id, btn);
+});
+
+function setActive(id) {
+  buttonMap.forEach((btn, key) => {
+    btn.classList.toggle('active', key === id);
+  });
+  const clip = CLIPS.find((c) => c.id === id);
+  statusEl.textContent = clip ? `Playing: ${clip.name}` : id;
+}
 
 const ashCount = 120;
 const ashGeo = new THREE.BufferGeometry();
@@ -116,36 +145,23 @@ const ash = new THREE.Points(
 scene.add(ash);
 
 const clock = new THREE.Clock();
-const headBaseY = 6.4;
-const leftArmBase = { x: 0.28, z: 0.2 };
-const rightArmBase = { x: 0.35, z: -0.26 };
+let wasFinished = false;
 
 function animate() {
   requestAnimationFrame(animate);
-  const t = clock.getElapsedTime();
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
 
-  const breath = Math.sin(t * 1.1) * 0.5 + 0.5;
-  if (breathParts.chest) {
-    breathParts.chest.scale.set(
-      1.1 + breath * 0.035,
-      1.35 + breath * 0.03,
-      0.88 + breath * 0.028,
-    );
+  animator.update(dt);
+
+  // One-shots hold final pose; status notes when done
+  if (animator.finished && !wasFinished) {
+    const clip = CLIPS.find((c) => c.id === animator.current);
+    if (clip && !clip.loop) {
+      statusEl.textContent = `Done: ${clip.name} (click another)`;
+    }
   }
-  if (breathParts.belly) {
-    breathParts.belly.scale.set(1 + breath * 0.015, 1 + breath * 0.028, 1 + breath * 0.025);
-  }
-
-  breathParts.head.rotation.y = Math.sin(t * 0.32) * 0.045;
-  breathParts.head.rotation.x = -0.06 + Math.sin(t * 0.55) * 0.02;
-  breathParts.head.position.y = headBaseY + Math.sin(t * 1.1) * 0.03;
-
-  breathParts.leftArm.rotation.z = leftArmBase.z + Math.sin(t * 0.65) * 0.04;
-  breathParts.leftArm.rotation.x = leftArmBase.x + Math.sin(t * 0.5 + 0.4) * 0.035;
-  breathParts.rightArm.rotation.z = rightArmBase.z + Math.sin(t * 0.65 + 1.1) * 0.045;
-  breathParts.rightArm.rotation.x = rightArmBase.x + Math.sin(t * 0.5 + 1.5) * 0.04;
-
-  titan.rotation.y = Math.sin(t * 0.2) * 0.035;
+  wasFinished = animator.finished;
 
   const pos = ash.geometry.attributes.position.array;
   for (let i = 0; i < ashCount; i++) {
