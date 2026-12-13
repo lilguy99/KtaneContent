@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createRiftTitan } from './titan.js';
+import { createAnimator, CLIPS } from './animations.js';
 
 const canvas = document.getElementById('scene');
 
@@ -15,32 +16,31 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.12;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x06060a);
-scene.fog = new THREE.FogExp2(0x06060a, 0.028);
+scene.background = new THREE.Color(0x07070c);
+scene.fog = new THREE.FogExp2(0x07070c, 0.024);
 
 const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 0.1, 120);
-camera.position.set(9.2, 5.2, 16.5);
+camera.position.set(9.2, 5.2, 16.2);
 
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
-controls.minDistance = 5;
+controls.minDistance = 4.5;
 controls.maxDistance = 32;
-controls.target.set(0, 4.1, 0);
+controls.target.set(0, 3.8, 0);
 controls.maxPolarAngle = Math.PI * 0.82;
 controls.minPolarAngle = 0.2;
 controls.update();
 
-// ——— Lighting (dark / dramatic) ———
-const ambient = new THREE.AmbientLight(0x2a2430, 0.55);
+const ambient = new THREE.AmbientLight(0x2e2836, 0.6);
 scene.add(ambient);
 
-const key = new THREE.DirectionalLight(0xffe0cc, 2.0);
-key.position.set(7, 13, 6);
+const key = new THREE.DirectionalLight(0xffe4d4, 2.15);
+key.position.set(6.5, 12, 7);
 key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048);
 key.shadow.camera.near = 1;
@@ -52,35 +52,36 @@ key.shadow.camera.bottom = -4;
 key.shadow.bias = -0.0004;
 scene.add(key);
 
-const rim = new THREE.DirectionalLight(0x7a9ccc, 1.15);
+const rim = new THREE.DirectionalLight(0x7a9ccc, 1.2);
 rim.position.set(-9, 5, -7);
 scene.add(rim);
 
-const backFill = new THREE.DirectionalLight(0x443848, 0.55);
+const backFill = new THREE.DirectionalLight(0x4a4050, 0.65);
 backFill.position.set(2, 6, -8);
 scene.add(backFill);
 
-const fill = new THREE.PointLight(0xd46848, 14, 30, 2);
-fill.position.set(-3, 3.2, 5);
+const fill = new THREE.PointLight(0xd47858, 16, 32, 2);
+fill.position.set(-2.8, 3.5, 5.5);
 scene.add(fill);
 
-const underGlow = new THREE.PointLight(0x6a2818, 6, 14, 2);
+const faceLight = new THREE.SpotLight(0xffd8c0, 28, 18, 0.35, 0.45, 1.4);
+faceLight.position.set(1.5, 8.2, 6.5);
+faceLight.target.position.set(0, 6.6, 0.5);
+scene.add(faceLight);
+scene.add(faceLight.target);
+
+const underGlow = new THREE.PointLight(0x6a2818, 5.5, 14, 2);
 underGlow.position.set(0, 0.5, 1.2);
 scene.add(underGlow);
 
-// Ground disc (void platform)
-const groundGeo = new THREE.CircleGeometry(14, 64);
-const groundMat = new THREE.MeshStandardMaterial({
-  color: 0x0c0c10,
-  roughness: 0.92,
-  metalness: 0.08,
-});
-const ground = new THREE.Mesh(groundGeo, groundMat);
+const ground = new THREE.Mesh(
+  new THREE.CircleGeometry(14, 64),
+  new THREE.MeshStandardMaterial({ color: 0x0c0c10, roughness: 0.92, metalness: 0.08 }),
+);
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
 
-// Soft vignette ring
 const ring = new THREE.Mesh(
   new THREE.RingGeometry(6.5, 13.5, 64),
   new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55, side: THREE.DoubleSide }),
@@ -89,12 +90,39 @@ ring.rotation.x = -Math.PI / 2;
 ring.position.y = 0.01;
 scene.add(ring);
 
-const { root: titan, breathParts } = createRiftTitan();
-titan.scale.setScalar(1.0);
+const { root: titan, joints, bind } = createRiftTitan();
 titan.position.y = 0.05;
 scene.add(titan);
 
-// Particle ash / dust for atmosphere
+const animator = createAnimator(joints, bind);
+
+// ——— Animation UI ———
+const buttonsEl = document.getElementById('anim-buttons');
+const statusEl = document.getElementById('anim-status');
+const buttonMap = new Map();
+
+CLIPS.forEach((clip) => {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'anim-btn' + (clip.id === 'idle' ? ' active' : '');
+  btn.textContent = clip.name;
+  btn.dataset.id = clip.id;
+  btn.addEventListener('click', () => {
+    animator.play(clip.id);
+    setActive(clip.id);
+  });
+  buttonsEl.appendChild(btn);
+  buttonMap.set(clip.id, btn);
+});
+
+function setActive(id) {
+  buttonMap.forEach((btn, key) => {
+    btn.classList.toggle('active', key === id);
+  });
+  const clip = CLIPS.find((c) => c.id === id);
+  statusEl.textContent = clip ? `Playing: ${clip.name}` : id;
+}
+
 const ashCount = 120;
 const ashGeo = new THREE.BufferGeometry();
 const ashPos = new Float32Array(ashCount * 3);
@@ -117,23 +145,24 @@ const ash = new THREE.Points(
 scene.add(ash);
 
 const clock = new THREE.Clock();
+let wasFinished = false;
 
 function animate() {
   requestAnimationFrame(animate);
-  const t = clock.getElapsedTime();
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
 
-  // Breathing / idle sway
-  const breath = Math.sin(t * 1.15) * 0.5 + 0.5;
-  if (breathParts.chest) {
-    breathParts.chest.scale.set(1.0 + breath * 0.035, 1.55 + breath * 0.03, 0.78 + breath * 0.028);
+  animator.update(dt);
+
+  // One-shots hold final pose; status notes when done
+  if (animator.finished && !wasFinished) {
+    const clip = CLIPS.find((c) => c.id === animator.current);
+    if (clip && !clip.loop) {
+      statusEl.textContent = `Done: ${clip.name} (click another)`;
+    }
   }
-  breathParts.head.rotation.y = Math.sin(t * 0.35) * 0.04;
-  breathParts.head.position.y = 6.85 + Math.sin(t * 1.15) * 0.028;
-  breathParts.leftArm.rotation.z = 0.55 + Math.sin(t * 0.7) * 0.03;
-  breathParts.rightArm.rotation.z = -0.62 + Math.sin(t * 0.7 + 1.2) * 0.035;
-  titan.rotation.y = Math.sin(t * 0.22) * 0.03;
+  wasFinished = animator.finished;
 
-  // Drift ash upward
   const pos = ash.geometry.attributes.position.array;
   for (let i = 0; i < ashCount; i++) {
     pos[i * 3 + 1] += 0.004 + (i % 5) * 0.0004;
@@ -141,8 +170,8 @@ function animate() {
   }
   ash.geometry.attributes.position.needsUpdate = true;
 
-  // Subtle light pulse
-  fill.intensity = 12 + Math.sin(t * 1.4) * 2.5;
+  fill.intensity = 14 + Math.sin(t * 1.35) * 2.2;
+  faceLight.intensity = 26 + Math.sin(t * 1.1) * 3;
 
   controls.update();
   renderer.render(scene, camera);

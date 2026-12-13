@@ -24,7 +24,14 @@ npm run preview
 - **Left drag** — orbit
 - **Scroll** — zoom
 - **Right drag** — pan
+- **Animation panel** (top-right) — click a clip to play
+
+### Animation clips
+
+Idle, Walk, Run / Charge, Roar, Grab / Reach, Smash, Stomp, Look Around, Hit / Stagger, Death
+
+Looping clips keep playing; one-shots hold their end pose until you pick another.
 
 ## Design
 
-**Rift Titan**: gaunt elongated humanoid with exposed flesh tones, sinew straps, bone ridges, underbite jaw, wide sunken eyes, long dangling arms, and idle breathing/sway. Dark fog void, key + rim lighting, soft ground disc, drifting ash particles.
+**Rift Titan**: thick fleshy humanoid — soft belly, heavy pecs, thick thighs/neck, skin covering most of the body with only subtle under-skin creases. Joint hierarchy with procedural clips. Dark fog void, face key light + rim lighting, soft ground disc, drifting ash particles.
