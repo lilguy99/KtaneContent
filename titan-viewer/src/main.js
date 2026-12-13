@@ -24,15 +24,15 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x12141a);
 scene.fog = new THREE.FogExp2(0x12141a, 0.012);
 
-const camera = new THREE.PerspectiveCamera(32, window.innerWidth / window.innerHeight, 0.1, 180);
-camera.position.set(12.5, 8.4, 20);
+const camera = new THREE.PerspectiveCamera(32, window.innerWidth / window.innerHeight, 0.1, 220);
+camera.position.set(24, 16, 38);
 
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
-controls.minDistance = 5;
-controls.maxDistance = 55;
-controls.target.set(0, 3.4, 0);
+controls.minDistance = 10;
+controls.maxDistance = 90;
+controls.target.set(0, 9.5, 0);
 controls.maxPolarAngle = Math.PI * 0.82;
 controls.minPolarAngle = 0.2;
 controls.update();
@@ -41,15 +41,15 @@ const ambient = new THREE.AmbientLight(0x3a3644, 0.85);
 scene.add(ambient);
 
 const key = new THREE.DirectionalLight(0xffe4d4, 2.15);
-key.position.set(6.5, 12, 7);
+key.position.set(12, 28, 16);
 key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048);
-key.shadow.camera.near = 1;
-key.shadow.camera.far = 80;
-key.shadow.camera.left = -28;
-key.shadow.camera.right = 28;
-key.shadow.camera.top = 24;
-key.shadow.camera.bottom = -8;
+key.shadow.camera.near = 2;
+key.shadow.camera.far = 110;
+key.shadow.camera.left = -40;
+key.shadow.camera.right = 40;
+key.shadow.camera.top = 40;
+key.shadow.camera.bottom = -12;
 key.shadow.bias = -0.0004;
 scene.add(key);
 
@@ -65,13 +65,13 @@ const backFill = new THREE.DirectionalLight(0x4a4050, 0.65);
 backFill.position.set(2, 6, -8);
 scene.add(backFill);
 
-const fill = new THREE.PointLight(0xd47858, 16, 32, 2);
-fill.position.set(-2.8, 3.5, 5.5);
+const fill = new THREE.PointLight(0xd47858, 28, 48, 2);
+fill.position.set(-6, 10, 12);
 scene.add(fill);
 
-const faceLight = new THREE.SpotLight(0xffd8c0, 28, 18, 0.35, 0.45, 1.4);
-faceLight.position.set(1.5, 8.2, 6.5);
-faceLight.target.position.set(0, 6.6, 0.5);
+const faceLight = new THREE.SpotLight(0xffd8c0, 42, 32, 0.32, 0.45, 1.4);
+faceLight.position.set(4, 22, 14);
+faceLight.target.position.set(0, 16.5, 0.8);
 scene.add(faceLight);
 scene.add(faceLight.target);
 
@@ -82,7 +82,7 @@ scene.add(underGlow);
 scene.add(createDistrictMap());
 
 const { root: titan, joints, bind } = createRiftTitan();
-titan.position.y = 0.05;
+titan.position.y = 0;
 scene.add(titan);
 
 const animator = createAnimator(joints, bind);
