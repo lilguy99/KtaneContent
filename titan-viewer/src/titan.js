@@ -215,6 +215,7 @@ function fillTorso(torso, m) {
     pos: [0, 1.15, 0.05],
     scale: [1.2, 1.22, 0.82],
   });
+  chest.name = 'chest';
   add(torso, new THREE.SphereGeometry(1.45, 28, 22), m.skinSoft, {
     pos: [0, 1.1, -0.35],
     scale: [1.15, 1.15, 0.7],
@@ -244,6 +245,7 @@ function fillTorso(torso, m) {
   }
 
   const belly = new THREE.Group();
+  belly.name = 'belly';
   belly.position.set(0, -0.35, 0.18);
   torso.add(belly);
   add(belly, new THREE.SphereGeometry(1.05, 28, 22), m.skinSoft, {
@@ -480,6 +482,7 @@ function fillHair(head, m) {
   });
 
   const left = new THREE.Group();
+  left.name = 'hairLeft';
   left.position.set(-0.52, -0.02, -0.02);
   root.add(left);
   clump(left, new THREE.SphereGeometry(0.24, 12, 10), m.hairSoft, [0.04, 0.12, -0.04], null, [1.1, 1.05, 1.15]);
@@ -493,6 +496,7 @@ function fillHair(head, m) {
   });
 
   const right = new THREE.Group();
+  right.name = 'hairRight';
   right.position.set(0.52, -0.02, -0.02);
   root.add(right);
   clump(right, new THREE.SphereGeometry(0.24, 12, 10), m.hairSoft, [-0.04, 0.12, -0.04], null, [1.1, 1.05, 1.15]);
@@ -506,6 +510,7 @@ function fillHair(head, m) {
   });
 
   const tail = new THREE.Group();
+  tail.name = 'hairTail';
   tail.position.set(0, -0.12, -0.52);
   root.add(tail);
   clump(tail, new THREE.SphereGeometry(0.24, 12, 10), m.hairDark, [0, 0.2, 0.04], null, [1.25, 0.85, 1.05]);

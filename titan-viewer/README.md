@@ -32,6 +32,16 @@ Idle, Walk, Run / Charge, Roar, Grab / Reach, Smash, Stomp, Look Around, Hit / S
 
 Looping clips keep playing; one-shots hold their end pose until you pick another.
 
+## Unity / GLB
+
+Bake the titan (mesh, joint hierarchy, and all clips) to a `.glb`:
+
+```bash
+npm run export:glb
+```
+
+See `UNITY_IMPORT.md` for a pointer to the full Unity import guide.
+
 ## Design
 
 **Rift Titan**: thick fleshy humanoid, roughly wall-height vs the district — small head, long articulated legs (thigh / knee / calf / ankle / planted feet) that drive every clip. Soft belly, pecs, neck; skin covering most of the body.

@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createRiftTitan } from './titan.js';
 import { createAnimator, CLIPS } from './animations.js';
 import { createDistrictMap } from './map.js';
+import { exportTitanGlb } from './exportGltf.js';
 
 const canvas = document.getElementById('scene');
 
@@ -175,4 +176,26 @@ function onResize() {
 }
 
 window.addEventListener('resize', onResize);
+
+const exportBtn = document.getElementById('export-glb');
+exportBtn?.addEventListener('click', async () => {
+  exportBtn.disabled = true;
+  exportBtn.textContent = 'Exporting…';
+  try {
+    const { arrayBuffer } = await exportTitanGlb();
+    const blob = new Blob([arrayBuffer], { type: 'model/gltf-binary' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'rift-titan.glb';
+    a.click();
+    URL.revokeObjectURL(url);
+    exportBtn.textContent = 'Export GLB';
+  } catch (err) {
+    console.error(err);
+    exportBtn.textContent = 'Export failed';
+  }
+  exportBtn.disabled = false;
+});
+
 animate();

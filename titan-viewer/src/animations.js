@@ -14,6 +14,23 @@ export const CLIPS = [
   { id: 'death', name: 'Death', loop: false, duration: 2.4 },
 ];
 
+/** Seconds to sample when baking a clip to glTF. One-shots use `duration`. */
+export function clipBakeDuration(clip) {
+  if (clip.duration != null) return clip.duration;
+  switch (clip.id) {
+    case 'idle':
+      return 4;
+    case 'walk':
+      return (Math.PI * 2) / 2.4;
+    case 'run':
+      return (Math.PI * 2) / 4.2;
+    case 'look':
+      return (Math.PI * 2) / 0.55;
+    default:
+      return 2;
+  }
+}
+
 export function createAnimator(joints, bind) {
   let current = 'idle';
   let time = 0;

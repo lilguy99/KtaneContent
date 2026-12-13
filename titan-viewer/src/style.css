@@ -113,6 +113,13 @@ body,
   letter-spacing: 0.04em;
 }
 
+.export-btn {
+  margin-top: 0.65rem;
+  width: 100%;
+  text-align: center;
+  border-color: rgba(240, 201, 168, 0.28);
+}
+
 @media (max-width: 640px) {
   .anim-panel {
     top: auto;
