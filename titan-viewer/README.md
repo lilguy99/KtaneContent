@@ -27,4 +27,4 @@ npm run preview
 
 ## Design
 
-**Rift Titan**: gaunt elongated humanoid with exposed flesh/muscle contrast, visible abs and pecs, rib bone arches, furrowed brows, clear eyes, snarl with teeth, underbite jaw, long dangling arms, and idle breathing/sway. Dark fog void, face key light + rim lighting, soft ground disc, drifting ash particles.
+**Rift Titan**: thick fleshy humanoid — soft belly, heavy pecs, thick thighs/neck, skin covering most of the body with only subtle under-skin creases (not exposed bone cages). Furrowed brows, clear eyes, snarl with teeth, underbite jaw, dangling arms, idle breathing/sway. Dark fog void, face key light + rim lighting, soft ground disc, drifting ash particles.

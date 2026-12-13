@@ -116,9 +116,9 @@ const ash = new THREE.Points(
 scene.add(ash);
 
 const clock = new THREE.Clock();
-const headBaseY = 6.45;
-const leftArmBase = { x: 0.25, z: 0.22 };
-const rightArmBase = { x: 0.32, z: -0.28 };
+const headBaseY = 6.4;
+const leftArmBase = { x: 0.28, z: 0.2 };
+const rightArmBase = { x: 0.35, z: -0.26 };
 
 function animate() {
   requestAnimationFrame(animate);
@@ -127,17 +127,17 @@ function animate() {
   const breath = Math.sin(t * 1.1) * 0.5 + 0.5;
   if (breathParts.chest) {
     breathParts.chest.scale.set(
-      1.0 + breath * 0.03,
-      1.4 + breath * 0.028,
-      0.72 + breath * 0.024,
+      1.1 + breath * 0.035,
+      1.35 + breath * 0.03,
+      0.88 + breath * 0.028,
     );
   }
   if (breathParts.belly) {
-    breathParts.belly.scale.set(1, 1 + breath * 0.022, 1 + breath * 0.02);
+    breathParts.belly.scale.set(1 + breath * 0.015, 1 + breath * 0.028, 1 + breath * 0.025);
   }
 
   breathParts.head.rotation.y = Math.sin(t * 0.32) * 0.045;
-  breathParts.head.rotation.x = -0.08 + Math.sin(t * 0.55) * 0.02;
+  breathParts.head.rotation.x = -0.06 + Math.sin(t * 0.55) * 0.02;
   breathParts.head.position.y = headBaseY + Math.sin(t * 1.1) * 0.03;
 
   breathParts.leftArm.rotation.z = leftArmBase.z + Math.sin(t * 0.65) * 0.04;
