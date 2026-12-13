@@ -2,20 +2,71 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Rift Titan — Viewer</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <title>Rift Titan — Scout</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <div id="app">
+    <div id="app" class="mode-play">
       <canvas id="scene"></canvas>
+
+      <button type="button" class="mode-toggle" id="mode-toggle">Viewer</button>
+
       <aside class="anim-panel" id="anim-panel" aria-label="Animation clips">
         <p class="anim-label">Animations</p>
         <div class="anim-buttons" id="anim-buttons"></div>
         <p class="anim-status" id="anim-status">Idle</p>
         <button type="button" class="anim-btn export-btn" id="export-glb">Export GLB</button>
       </aside>
-      <div class="hud">
+
+      <div class="hud-game" id="hud-game">
+        <div class="bars">
+          <div class="bar player-bar">
+            <span class="bar-label">Scout</span>
+            <div class="bar-track"><div class="bar-fill" id="player-hp-fill"></div></div>
+            <span class="bar-val" id="player-hp-text">100</span>
+          </div>
+          <div class="bar titan-bar">
+            <span class="bar-label">Rift Titan</span>
+            <div class="bar-track"><div class="bar-fill titan" id="titan-hp-fill"></div></div>
+            <span class="bar-val" id="titan-hp-text">220</span>
+          </div>
+        </div>
+        <div class="cd-row">
+          <span class="cd-chip" id="dash-cd">Dash</span>
+          <span class="cd-chip" id="attack-cd">Attack</span>
+        </div>
+        <p class="hint-desktop" id="hint-desktop">
+          WASD move · Drag / RMB lock look · Space jump · Shift / double-Space dash · Click / F attack · Hit nape (air) or legs to stagger
+        </p>
+      </div>
+
+      <div class="touch-ui" id="touch-ui" aria-hidden="false">
+        <div class="look-zone" id="look-zone"></div>
+        <div class="stick" id="stick">
+          <div class="stick-knob" id="stick-knob"></div>
+        </div>
+        <div class="action-btns">
+          <button type="button" class="act-btn" id="btn-jump">Jump</button>
+          <button type="button" class="act-btn" id="btn-dash">Dash</button>
+          <button type="button" class="act-btn attack" id="btn-attack">Attack</button>
+        </div>
+      </div>
+
+      <div class="overlay" id="overlay" hidden>
+        <div class="overlay-card">
+          <h1 id="overlay-title">Victory</h1>
+          <p id="overlay-sub"></p>
+          <button type="button" id="restart-btn">Restart</button>
+        </div>
+      </div>
+
+      <div class="hud viewer-hud">
         <p class="brand">Rift Titan</p>
         <p class="hint">Drag to orbit the district · Scroll to zoom · Click a clip to play</p>
       </div>

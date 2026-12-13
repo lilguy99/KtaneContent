@@ -4,8 +4,10 @@ import { createRiftTitan } from './titan.js';
 import { createAnimator, CLIPS } from './animations.js';
 import { createDistrictMap } from './map.js';
 import { exportTitanGlb } from './exportGltf.js';
+import { createGame } from './game.js';
 
 const canvas = document.getElementById('scene');
+const appEl = document.getElementById('app');
 
 const renderer = new THREE.WebGLRenderer({
   canvas,
@@ -36,6 +38,7 @@ controls.maxDistance = 90;
 controls.target.set(0, 9.5, 0);
 controls.maxPolarAngle = Math.PI * 0.82;
 controls.minPolarAngle = 0.2;
+controls.enabled = false;
 controls.update();
 
 const ambient = new THREE.AmbientLight(0x3a3644, 0.85);
@@ -80,7 +83,8 @@ const underGlow = new THREE.PointLight(0x6a2818, 5.5, 14, 2);
 underGlow.position.set(0, 0.5, 1.2);
 scene.add(underGlow);
 
-scene.add(createDistrictMap());
+const map = createDistrictMap();
+scene.add(map.root);
 
 const { root: titan, joints, bind } = createRiftTitan();
 titan.position.y = 0;
@@ -88,7 +92,7 @@ scene.add(titan);
 
 const animator = createAnimator(joints, bind);
 
-// ——— Animation UI ———
+// ——— Viewer animation UI ———
 const buttonsEl = document.getElementById('anim-buttons');
 const statusEl = document.getElementById('anim-status');
 const buttonMap = new Map();
@@ -100,6 +104,7 @@ CLIPS.forEach((clip) => {
   btn.textContent = clip.name;
   btn.dataset.id = clip.id;
   btn.addEventListener('click', () => {
+    if (game.mode !== 'viewer') return;
     animator.play(clip.id);
     setActive(clip.id);
   });
@@ -136,6 +141,50 @@ const ash = new THREE.Points(
 );
 scene.add(ash);
 
+const game = createGame({
+  scene,
+  camera,
+  titanRoot: titan,
+  joints,
+  animator,
+  colliders: map.colliders,
+  boundsRadius: map.bounds.radius,
+  ui: {
+    root: appEl,
+    modeBtn: document.getElementById('mode-toggle'),
+    restartBtn: document.getElementById('restart-btn'),
+    overlay: document.getElementById('overlay'),
+    overlayTitle: document.getElementById('overlay-title'),
+    overlaySub: document.getElementById('overlay-sub'),
+    playerHpFill: document.getElementById('player-hp-fill'),
+    titanHpFill: document.getElementById('titan-hp-fill'),
+    playerHpText: document.getElementById('player-hp-text'),
+    titanHpText: document.getElementById('titan-hp-text'),
+    dashCd: document.getElementById('dash-cd'),
+    attackCd: document.getElementById('attack-cd'),
+    onModeChange(mode) {
+      const play = mode === 'play';
+      controls.enabled = !play;
+      if (!play) {
+        animator.play('idle');
+        setActive('idle');
+        camera.position.set(24, 16, 38);
+        controls.target.set(0, 9.5, 0);
+        controls.update();
+      }
+    },
+    controls: {
+      canvas,
+      stickEl: document.getElementById('stick'),
+      stickKnobEl: document.getElementById('stick-knob'),
+      lookZoneEl: document.getElementById('look-zone'),
+      btnJump: document.getElementById('btn-jump'),
+      btnDash: document.getElementById('btn-dash'),
+      btnAttack: document.getElementById('btn-attack'),
+    },
+  },
+});
+
 const clock = new THREE.Clock();
 let wasFinished = false;
 
@@ -144,16 +193,17 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
 
-  animator.update(dt);
-
-  // One-shots hold final pose; status notes when done
-  if (animator.finished && !wasFinished) {
-    const clip = CLIPS.find((c) => c.id === animator.current);
-    if (clip && !clip.loop) {
-      statusEl.textContent = `Done: ${clip.name} (click another)`;
+  if (game.mode === 'play') {
+    game.update(dt);
+  } else {
+    animator.update(dt);
+    if (animator.finished && !wasFinished) {
+      const clip = CLIPS.find((c) => c.id === animator.current);
+      if (clip && !clip.loop) statusEl.textContent = `Done: ${clip.name} (click another)`;
     }
+    wasFinished = animator.finished;
+    controls.update();
   }
-  wasFinished = animator.finished;
 
   const pos = ash.geometry.attributes.position.array;
   for (let i = 0; i < ashCount; i++) {
@@ -165,7 +215,6 @@ function animate() {
   fill.intensity = 14 + Math.sin(t * 1.35) * 2.2;
   faceLight.intensity = 26 + Math.sin(t * 1.1) * 3;
 
-  controls.update();
   renderer.render(scene, camera);
 }
 
@@ -197,5 +246,10 @@ exportBtn?.addEventListener('click', async () => {
   }
   exportBtn.disabled = false;
 });
+
+// Prefer hiding virtual controls on fine-pointer desktops even if media queries disagree
+if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  document.getElementById('touch-ui')?.classList.add('desktop-hide');
+}
 
 animate();

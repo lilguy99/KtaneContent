@@ -1,0 +1,271 @@
+import * as THREE from 'three';
+import { resolveWorld } from './collisions.js';
+
+const MOVE_SPEED = 7.2;
+const JUMP_V = 7.8;
+const GRAVITY = 22;
+const DASH_SPEED = 18;
+const DASH_TIME = 0.22;
+const DASH_CD = 1.15;
+const ATTACK_TIME = 0.32;
+const ATTACK_CD = 0.55;
+const PLAYER_HP = 100;
+const RADIUS = 0.38;
+const HEIGHT = 1.65;
+
+export function createScout() {
+  const root = new THREE.Group();
+  root.name = 'Scout';
+
+  const cloak = new THREE.MeshStandardMaterial({ color: 0x3a4654, roughness: 0.78, metalness: 0.08 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xc9a48c, roughness: 0.72 });
+  const leather = new THREE.MeshStandardMaterial({ color: 0x5a4030, roughness: 0.7 });
+  const blade = new THREE.MeshStandardMaterial({
+    color: 0xd8e4f0,
+    roughness: 0.28,
+    metalness: 0.55,
+    emissive: 0x203040,
+    emissiveIntensity: 0.15,
+  });
+
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.55, 6, 10), cloak);
+  torso.position.y = 1.05;
+  torso.castShadow = true;
+  root.add(torso);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), skin);
+  head.position.y = 1.58;
+  head.castShadow = true;
+  root.add(head);
+
+  const hood = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), cloak);
+  hood.position.set(0, 1.66, -0.02);
+  root.add(hood);
+
+  [-1, 1].forEach((s) => {
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.42, 4, 8), cloak);
+    arm.position.set(s * 0.38, 1.1, 0);
+    arm.rotation.z = s * 0.15;
+    arm.castShadow = true;
+    root.add(arm);
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.48, 4, 8), leather);
+    leg.position.set(s * 0.14, 0.42, 0);
+    leg.castShadow = true;
+    root.add(leg);
+  });
+
+  const sword = new THREE.Group();
+  sword.name = 'sword';
+  sword.position.set(0.42, 1.05, 0.1);
+  const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.22, 8), leather);
+  hilt.rotation.z = Math.PI / 2;
+  sword.add(hilt);
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.72, 0.02), blade);
+  edge.position.set(0.38, 0, 0);
+  edge.rotation.z = Math.PI / 2;
+  sword.add(edge);
+  root.add(sword);
+
+  return {
+    root,
+    sword,
+    radius: RADIUS,
+    height: HEIGHT,
+    eyeHeight: 1.45,
+  };
+}
+
+export function createPlayerController(scout, colliders, boundsRadius) {
+  const state = {
+    hp: PLAYER_HP,
+    maxHp: PLAYER_HP,
+    velY: 0,
+    grounded: true,
+    facing: 0,
+    dashT: 0,
+    dashCd: 0,
+    attackT: 0,
+    attackCd: 0,
+    invuln: 0,
+    attacking: false,
+    aerialStrike: false,
+    hitThisSwing: false,
+    alive: true,
+    yaw: 0,
+  };
+
+  function faceTitanSpawn() {
+    // Spawn looking toward titan start (-2, -2)
+    const dx = -2 - 6.5;
+    const dz = -2 - 8.5;
+    state.facing = Math.atan2(dx, dz);
+    scout.root.rotation.y = state.facing;
+  }
+
+  scout.root.position.set(6.5, 0, 8.5);
+  faceTitanSpawn();
+
+  function update(dt, input, camYaw) {
+    if (!state.alive) return;
+
+    state.dashCd = Math.max(0, state.dashCd - dt);
+    state.attackCd = Math.max(0, state.attackCd - dt);
+    state.invuln = Math.max(0, state.invuln - dt);
+
+    if (state.dashT > 0) {
+      state.dashT -= dt;
+      const fx = Math.sin(state.facing);
+      const fz = Math.cos(state.facing);
+      moveXZ(scout.root.position.x + fx * DASH_SPEED * dt, scout.root.position.z + fz * DASH_SPEED * dt);
+    } else {
+      const mx = input.moveX;
+      const mz = input.moveZ;
+      const len = Math.hypot(mx, mz);
+      if (len > 0.05) {
+        const nx = mx / len;
+        const nz = mz / len;
+        // Camera-relative
+        const sin = Math.sin(camYaw);
+        const cos = Math.cos(camYaw);
+        const wx = nx * cos + nz * sin;
+        const wz = -nx * sin + nz * cos;
+        state.facing = Math.atan2(wx, wz);
+        scout.root.rotation.y = state.facing;
+        const speed = MOVE_SPEED * Math.min(1, len);
+        moveXZ(scout.root.position.x + wx * speed * dt, scout.root.position.z + wz * speed * dt);
+      }
+    }
+
+    if (input.jumpPressed && state.grounded) {
+      state.velY = JUMP_V;
+      state.grounded = false;
+    }
+    if (input.dashPressed && state.dashCd <= 0 && state.dashT <= 0) {
+      state.dashT = DASH_TIME;
+      state.dashCd = DASH_CD;
+      state.invuln = Math.max(state.invuln, DASH_TIME + 0.08);
+      if (!state.grounded) state.velY = Math.max(state.velY, 2.5);
+    }
+
+    state.velY -= GRAVITY * dt;
+    scout.root.position.y += state.velY * dt;
+    if (scout.root.position.y <= 0) {
+      scout.root.position.y = 0;
+      state.velY = 0;
+      state.grounded = true;
+    } else {
+      state.grounded = false;
+    }
+
+    if (state.attackT > 0) {
+      state.attackT -= dt;
+      animateSword(1 - state.attackT / ATTACK_TIME);
+      if (state.attackT <= 0) {
+        state.attacking = false;
+        resetSword();
+      }
+    } else if (input.attackPressed && state.attackCd <= 0) {
+      state.attackT = ATTACK_TIME;
+      state.attackCd = ATTACK_CD;
+      state.attacking = true;
+      state.aerialStrike = !state.grounded || scout.root.position.y > 0.6;
+      state.hitThisSwing = false;
+    }
+
+    // Soft bob when moving on ground
+    if (state.grounded && state.dashT <= 0) {
+      const moving = Math.hypot(input.moveX, input.moveZ) > 0.1;
+      scout.root.children[0].position.y = 1.05 + (moving ? Math.sin(performance.now() * 0.018) * 0.03 : 0);
+    }
+  }
+
+  function moveXZ(x, z) {
+    const r = resolveWorld(x, z, scout.radius, colliders, boundsRadius);
+    scout.root.position.x = r.x;
+    scout.root.position.z = r.z;
+  }
+
+  function animateSword(u) {
+    const s = scout.sword;
+    if (state.aerialStrike) {
+      s.rotation.set(-1.1 + u * 2.2, 0.2, 0.4);
+      s.position.set(0.2, 1.35 - u * 0.4, 0.35);
+    } else {
+      s.rotation.set(0.2, 0.4 - u * 1.8, 0.9 - u * 1.4);
+      s.position.set(0.35 + u * 0.25, 1.05, 0.15 + u * 0.45);
+    }
+  }
+
+  function resetSword() {
+    scout.sword.position.set(0.42, 1.05, 0.1);
+    scout.sword.rotation.set(0, 0, 0);
+  }
+
+  function takeDamage(amount) {
+    if (!state.alive || state.invuln > 0) return false;
+    state.hp = Math.max(0, state.hp - amount);
+    state.invuln = 0.7;
+    if (state.hp <= 0) state.alive = false;
+    return true;
+  }
+
+  function getStrikeQuery() {
+    if (!state.attacking || state.hitThisSwing) return null;
+    const progress = 1 - state.attackT / ATTACK_TIME;
+    if (progress < 0.15 || progress > 0.92) return null;
+    const reach = state.aerialStrike ? 2.8 : 2.35;
+    const fx = Math.sin(state.facing);
+    const fz = Math.cos(state.facing);
+    return {
+      x: scout.root.position.x + fx * reach,
+      y: scout.root.position.y + (state.aerialStrike ? 3.2 : 1.15),
+      z: scout.root.position.z + fz * reach,
+      radius: state.aerialStrike ? 1.35 : 1.15,
+      aerial: state.aerialStrike,
+      damage: state.aerialStrike ? 22 : 14,
+    };
+  }
+
+  function markHit() {
+    state.hitThisSwing = true;
+  }
+
+  function reset() {
+    state.hp = PLAYER_HP;
+    state.alive = true;
+    state.velY = 0;
+    state.grounded = true;
+    state.dashT = 0;
+    state.dashCd = 0;
+    state.attackT = 0;
+    state.attackCd = 0;
+    state.invuln = 0;
+    state.attacking = false;
+    state.hitThisSwing = false;
+    scout.root.position.set(6.5, 0, 8.5);
+    faceTitanSpawn();
+    resetSword();
+  }
+
+  return {
+    scout,
+    state,
+    update,
+    takeDamage,
+    getStrikeQuery,
+    markHit,
+    reset,
+    get dashReady() {
+      return state.dashCd <= 0;
+    },
+    get attackReady() {
+      return state.attackCd <= 0;
+    },
+    get dashCdNorm() {
+      return state.dashCd / DASH_CD;
+    },
+    get attackCdNorm() {
+      return state.attackCd / ATTACK_CD;
+    },
+  };
+}
