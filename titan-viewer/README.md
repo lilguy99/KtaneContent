@@ -34,4 +34,6 @@ Looping clips keep playing; one-shots hold their end pose until you pick another
 
 ## Design
 
-**Rift Titan**: thick fleshy humanoid — soft belly, heavy pecs, thick thighs/neck, skin covering most of the body with only subtle under-skin creases. Joint hierarchy with procedural clips. Dark fog void, face key light + rim lighting, soft ground disc, drifting ash particles.
+**Rift Titan**: thick fleshy humanoid — soft belly, heavy pecs, thick thighs/neck, skin covering most of the body with only subtle under-skin creases. Joint hierarchy with procedural clips.
+
+**Map:** simple ruined district — cobble plaza, original stone curtain wall with gate and towers, a handful of broken buildings, rubble, lamp posts. Orbit camera still works.
