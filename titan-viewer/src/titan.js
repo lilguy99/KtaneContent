@@ -436,43 +436,45 @@ function fillHair(head, m) {
   // Volume wrapping the crown, sides, and nape — face stays open
   clump(
     root,
-    new THREE.SphereGeometry(0.68, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.8),
+    new THREE.SphereGeometry(0.68, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.82),
     m.hair,
-    [0, 0.02, -0.18],
+    [0, 0.04, -0.1],
     null,
-    [1.14, 0.95, 1.08],
+    [1.16, 0.92, 1.12],
   );
   clump(root, new THREE.SphereGeometry(0.4, 14, 12), m.hairDark, [0, -0.18, -0.42], null, [1.2, 0.95, 0.85]);
-  clump(root, new THREE.SphereGeometry(0.3, 12, 10), m.hairSoft, [-0.4, 0.04, 0.02], null, [1.05, 1.05, 1.15]);
-  clump(root, new THREE.SphereGeometry(0.3, 12, 10), m.hairSoft, [0.4, 0.04, 0.02], null, [1.05, 1.05, 1.15]);
-  clump(root, new THREE.SphereGeometry(0.26, 12, 10), m.hair, [-0.18, 0.28, -0.08], null, [1.15, 0.65, 0.95]);
-  clump(root, new THREE.SphereGeometry(0.24, 12, 10), m.hairDark, [0.2, 0.26, -0.16], null, [1.1, 0.6, 0.9]);
-  clump(root, new THREE.SphereGeometry(0.22, 10, 8), m.hairSoft, [0.04, 0.32, -0.3], null, [1.2, 0.5, 0.85]);
+  clump(root, new THREE.SphereGeometry(0.3, 12, 10), m.hairSoft, [-0.42, 0.04, 0.06], null, [1.05, 1.05, 1.15]);
+  clump(root, new THREE.SphereGeometry(0.3, 12, 10), m.hairSoft, [0.42, 0.04, 0.06], null, [1.05, 1.05, 1.15]);
+  // Cover the front of the skull (the bald forehead in earlier shots)
+  clump(root, new THREE.SphereGeometry(0.42, 14, 12), m.hair, [0, 0.22, 0.18], null, [1.35, 0.55, 0.95]);
+  clump(root, new THREE.SphereGeometry(0.3, 12, 10), m.hairDark, [-0.22, 0.2, 0.22], null, [1.15, 0.5, 0.85]);
+  clump(root, new THREE.SphereGeometry(0.3, 12, 10), m.hairSoft, [0.22, 0.18, 0.22], null, [1.15, 0.5, 0.85]);
+  clump(root, new THREE.SphereGeometry(0.24, 12, 10), m.hairDark, [0.04, 0.32, -0.22], null, [1.2, 0.5, 0.9]);
 
-  // Hairline band across the forehead so bangs connect to the scalp
-  clump(root, new THREE.SphereGeometry(0.26, 12, 10), m.hair, [-0.28, 0.1, 0.38], null, [1.25, 0.5, 0.7]);
-  clump(root, new THREE.SphereGeometry(0.28, 12, 10), m.hairDark, [0, 0.14, 0.42], null, [1.55, 0.48, 0.75]);
-  clump(root, new THREE.SphereGeometry(0.26, 12, 10), m.hair, [0.28, 0.1, 0.38], null, [1.25, 0.5, 0.7]);
-  clump(root, new THREE.SphereGeometry(0.22, 10, 8), m.hairSoft, [-0.12, 0.18, 0.3], null, [1.2, 0.45, 0.8]);
-  clump(root, new THREE.SphereGeometry(0.22, 10, 8), m.hair, [0.14, 0.16, 0.3], null, [1.15, 0.45, 0.8]);
+  // Hairline fringe above the brows (eyes stay visible)
+  clump(root, new THREE.SphereGeometry(0.28, 12, 10), m.hair, [-0.26, 0.08, 0.46], null, [1.15, 0.4, 0.6]);
+  clump(root, new THREE.SphereGeometry(0.3, 12, 10), m.hairDark, [0, 0.12, 0.5], null, [1.5, 0.38, 0.62]);
+  clump(root, new THREE.SphereGeometry(0.28, 12, 10), m.hair, [0.26, 0.08, 0.46], null, [1.15, 0.4, 0.6]);
+  clump(root, new THREE.SphereGeometry(0.2, 10, 8), m.hairSoft, [-0.1, 0.28, 0.28], null, [1.1, 0.4, 0.7]);
+  clump(root, new THREE.SphereGeometry(0.18, 10, 8), m.hair, [0.14, 0.26, 0.26], null, [1.05, 0.4, 0.7]);
 
   // Crown wisps
   [
-    [[-0.12, 0.38, -0.08], [0.4, 0.2, 0.35], 0.09, 0.2],
-    [[0.14, 0.36, -0.16], [0.45, -0.18, -0.22], 0.08, 0.18],
-    [[0.0, 0.4, -0.26], [0.5, 0.05, 0.06], 0.075, 0.16],
+    [[-0.12, 0.4, 0.02], [0.45, 0.2, 0.3], 0.09, 0.22],
+    [[0.14, 0.38, -0.08], [0.5, -0.18, -0.2], 0.08, 0.2],
+    [[0.0, 0.42, -0.18], [0.55, 0.05, 0.06], 0.075, 0.18],
+    [[-0.22, 0.34, 0.12], [0.6, 0.25, 0.4], 0.08, 0.16],
+    [[0.2, 0.32, 0.08], [0.55, -0.2, -0.3], 0.075, 0.15],
   ].forEach(([pos, rot, r, h], i) => {
     clump(root, new THREE.CapsuleGeometry(r, h, 5, 8), mats[i % 3], pos, rot);
   });
 
-  // Bangs hanging from the hairline over the brow (not into the eyes)
+  // Short bangs over the forehead, stopping above the eyes
   [
-    [[-0.24, -0.08, 0.48], [1.05, 0.18, 0.22], 0.1, 0.38],
-    [[-0.08, -0.04, 0.52], [1.18, 0.06, 0.08], 0.095, 0.34],
-    [[0.08, -0.06, 0.52], [1.12, -0.08, -0.06], 0.09, 0.32],
-    [[0.24, -0.1, 0.46], [1.0, -0.18, -0.2], 0.095, 0.36],
-    [[0.36, -0.14, 0.34], [0.85, -0.25, -0.35], 0.08, 0.26],
-    [[-0.36, -0.14, 0.34], [0.85, 0.25, 0.35], 0.08, 0.26],
+    [[-0.22, -0.02, 0.52], [1.05, 0.14, 0.16], 0.09, 0.26],
+    [[-0.06, 0.0, 0.54], [1.12, 0.04, 0.05], 0.085, 0.22],
+    [[0.1, -0.02, 0.54], [1.08, -0.06, -0.04], 0.08, 0.22],
+    [[0.24, -0.04, 0.5], [1.0, -0.14, -0.16], 0.085, 0.24],
   ].forEach(([pos, rot, r, h], i) => {
     clump(root, new THREE.CapsuleGeometry(r, h, 5, 8), mats[i % 3], pos, rot);
   });
