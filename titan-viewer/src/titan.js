@@ -10,45 +10,46 @@ export function createRiftTitan() {
 
   const hips = new THREE.Group();
   hips.name = 'hips';
-  hips.position.y = 1.55;
+  hips.position.y = 10.2;
   root.add(hips);
+  fillPelvis(hips, m);
 
   // ——— Torso ———
   const torso = new THREE.Group();
   torso.name = 'torso';
-  torso.position.y = 1.55;
+  torso.position.y = 2.55;
   hips.add(torso);
   const { chest, belly } = fillTorso(torso, m);
 
   const neck = new THREE.Group();
   neck.name = 'neck';
-  neck.position.set(0, 1.95, 0.08);
+  neck.position.set(0, 3.55, 0.14);
   torso.add(neck);
   fillNeck(neck, m);
 
   const head = new THREE.Group();
   head.name = 'head';
-  head.position.set(0, 0.72, 0.18);
-  head.scale.setScalar(1.08);
+  head.position.set(0, 1.05, 0.22);
+  head.scale.setScalar(1.22);
   neck.add(head);
   fillHead(head, m);
 
   // ——— Arms ———
   const leftArm = buildArmChain(m, -1);
-  leftArm.shoulder.position.set(-1.35, 1.85, 0.15);
+  leftArm.shoulder.position.set(-2.15, 3.35, 0.22);
   torso.add(leftArm.shoulder);
 
   const rightArm = buildArmChain(m, 1);
-  rightArm.shoulder.position.set(1.35, 1.85, 0.15);
+  rightArm.shoulder.position.set(2.15, 3.35, 0.22);
   torso.add(rightArm.shoulder);
 
   // ——— Legs ———
   const leftLeg = buildLegChain(m, -1);
-  leftLeg.thigh.position.set(-0.48, -0.05, 0.08);
+  leftLeg.thigh.position.set(-0.92, -0.12, 0.1);
   hips.add(leftLeg.thigh);
 
   const rightLeg = buildLegChain(m, 1);
-  rightLeg.thigh.position.set(0.48, -0.05, 0.0);
+  rightLeg.thigh.position.set(0.92, -0.12, 0.04);
   hips.add(rightLeg.thigh);
 
   const joints = {
@@ -137,7 +138,7 @@ export function resetToBind(joints, bind) {
       apply(joints[side][key], bind[side][key]);
     }
   }
-  if (joints.chest) joints.chest.scale.set(1.1, 1.35, 0.88);
+  if (joints.chest) joints.chest.scale.set(1.2, 1.22, 0.82);
   if (joints.belly) joints.belly.scale.set(1, 1, 1);
 }
 
@@ -182,33 +183,46 @@ function add(parent, geo, material, { pos, rot, scale, cast = true, recv = true 
 
 /* ─── Mesh fillers ─── */
 
-function fillTorso(torso, m) {
-  const chest = add(torso, new THREE.SphereGeometry(1.15, 36, 28), m.skin, {
-    pos: [0, 0.15, 0],
-    scale: [1.1, 1.35, 0.88],
-  });
-  add(torso, new THREE.SphereGeometry(1.0, 28, 22), m.skinSoft, {
-    pos: [0, 0.15, -0.25],
-    scale: [1.05, 1.25, 0.7],
+function fillPelvis(hips, m) {
+  add(hips, new THREE.SphereGeometry(1.15, 22, 16), m.skinSoft, {
+    pos: [0, -0.15, 0.05],
+    scale: [1.35, 0.7, 0.95],
   });
   [-1, 1].forEach((s) => {
-    add(torso, new THREE.SphereGeometry(0.55, 20, 16), m.skinPale, {
-      pos: [s * 0.45, 0.5, 0.55],
-      scale: [1.25, 1.0, 0.55],
+    add(hips, new THREE.SphereGeometry(0.55, 14, 12), m.skin, {
+      pos: [s * 0.85, -0.35, 0.1],
+      scale: [1.05, 0.75, 0.9],
     });
-    add(torso, new THREE.SphereGeometry(0.2, 12, 10), m.muscleHint, {
-      pos: [s * 0.42, 0.35, 0.72],
+  });
+}
+
+function fillTorso(torso, m) {
+  const chest = add(torso, new THREE.SphereGeometry(1.7, 36, 28), m.skin, {
+    pos: [0, 1.15, 0.05],
+    scale: [1.2, 1.22, 0.82],
+  });
+  add(torso, new THREE.SphereGeometry(1.45, 28, 22), m.skinSoft, {
+    pos: [0, 1.1, -0.35],
+    scale: [1.15, 1.15, 0.7],
+  });
+  [-1, 1].forEach((s) => {
+    add(torso, new THREE.SphereGeometry(0.78, 20, 16), m.skinPale, {
+      pos: [s * 0.72, 1.55, 0.72],
+      scale: [1.25, 0.95, 0.52],
+    });
+    add(torso, new THREE.SphereGeometry(0.22, 12, 10), m.muscleHint, {
+      pos: [s * 0.65, 1.35, 0.95],
       scale: [1.0, 0.7, 0.4],
       cast: false,
     });
   });
-  add(torso, new THREE.BoxGeometry(0.06, 0.7, 0.12), m.crease, {
-    pos: [0, 0.45, 0.7],
+  add(torso, new THREE.BoxGeometry(0.08, 1.0, 0.14), m.crease, {
+    pos: [0, 1.45, 0.92],
     cast: false,
   });
   for (let i = 0; i < 3; i++) {
-    add(torso, new THREE.TorusGeometry(0.85 - i * 0.06, 0.018, 6, 28, Math.PI * 0.9), m.crease, {
-      pos: [0, 0.6 - i * 0.22, 0.35],
+    add(torso, new THREE.TorusGeometry(1.15 - i * 0.08, 0.022, 6, 28, Math.PI * 0.9), m.crease, {
+      pos: [0, 1.7 - i * 0.32, 0.42],
       rot: [Math.PI / 2 + 0.1, 0, 0],
       scale: [1.05, 0.55, 1],
       cast: false,
@@ -216,70 +230,65 @@ function fillTorso(torso, m) {
   }
 
   const belly = new THREE.Group();
-  belly.position.set(0, -1.05, 0.15);
+  belly.position.set(0, -0.35, 0.18);
   torso.add(belly);
-  add(belly, new THREE.SphereGeometry(0.78, 28, 22), m.skinSoft, {
-    pos: [0, 0.08, 0.12],
-    scale: [1.0, 1.05, 0.82],
+  add(belly, new THREE.SphereGeometry(1.05, 28, 22), m.skinSoft, {
+    pos: [0, 0.05, 0.12],
+    scale: [1.05, 1.15, 0.85],
   });
   const pads = [
-    [-0.22, 0.4, 0.55], [0.22, 0.4, 0.55],
-    [-0.24, 0.05, 0.58], [0.24, 0.05, 0.58],
-    [-0.2, -0.28, 0.52], [0.2, -0.28, 0.52],
+    [-0.32, 0.45, 0.72], [0.32, 0.45, 0.72],
+    [-0.34, 0.02, 0.76], [0.34, 0.02, 0.76],
+    [-0.28, -0.38, 0.68], [0.28, -0.38, 0.68],
   ];
   pads.forEach(([x, y, z]) => {
-    add(belly, new THREE.SphereGeometry(0.2, 14, 12), m.skinPale, {
+    add(belly, new THREE.SphereGeometry(0.26, 14, 12), m.skinPale, {
       pos: [x, y, z],
       scale: [1.15, 0.9, 0.45],
     });
   });
   [-1, 1].forEach((s) => {
-    add(belly, new THREE.SphereGeometry(0.4, 16, 12), m.skin, {
-      pos: [s * 0.7, 0.0, 0.05],
-      scale: [0.65, 1.35, 0.8],
+    add(belly, new THREE.SphereGeometry(0.5, 16, 12), m.skin, {
+      pos: [s * 0.92, 0.0, 0.05],
+      scale: [0.62, 1.35, 0.8],
     });
   });
 
-  add(torso, new THREE.CapsuleGeometry(0.07, 0.9, 4, 8), m.skinPale, {
-    pos: [-0.48, 1.1, 0.35],
+  add(torso, new THREE.CapsuleGeometry(0.09, 1.35, 4, 8), m.skinPale, {
+    pos: [-0.78, 2.45, 0.42],
     rot: [0.1, 0.15, 0.22],
   });
-  add(torso, new THREE.CapsuleGeometry(0.07, 0.9, 4, 8), m.skinPale, {
-    pos: [0.48, 1.1, 0.35],
+  add(torso, new THREE.CapsuleGeometry(0.09, 1.35, 4, 8), m.skinPale, {
+    pos: [0.78, 2.45, 0.42],
     rot: [0.1, -0.15, -0.22],
   });
   [-1, 1].forEach((s) => {
-    add(torso, new THREE.SphereGeometry(0.42, 16, 12), m.skin, {
-      pos: [s * 0.55, 1.05, -0.05],
+    add(torso, new THREE.SphereGeometry(0.62, 16, 12), m.skin, {
+      pos: [s * 0.95, 2.55, -0.05],
       scale: [1.2, 0.75, 1.0],
     });
-    add(torso, new THREE.SphereGeometry(0.48, 16, 12), m.skinSoft, {
-      pos: [s * 0.95, 0.1, -0.1],
-      scale: [0.55, 1.4, 0.75],
+    add(torso, new THREE.SphereGeometry(0.7, 16, 12), m.skinSoft, {
+      pos: [s * 1.35, 0.55, -0.15],
+      scale: [0.55, 1.45, 0.75],
     });
   });
-  add(torso, new THREE.CylinderGeometry(0.75, 0.9, 0.5, 18), m.skin, {
-    pos: [0, -1.55, 0.05],
-  });
-  add(torso, new THREE.SphereGeometry(0.85, 22, 16), m.skinSoft, {
-    pos: [0, -1.85, 0.05],
-    scale: [1.25, 0.55, 0.95],
+  add(torso, new THREE.CylinderGeometry(1.05, 1.25, 1.1, 18), m.skin, {
+    pos: [0, -1.55, 0.06],
   });
 
   return { chest, belly };
 }
 
 function fillNeck(neck, m) {
-  // Tall fleshy column bridging traps → head (avoids black gap)
-  add(neck, new THREE.CylinderGeometry(0.34, 0.55, 1.05, 18), m.skin, {
-    pos: [0, 0.15, 0.02],
+  add(neck, new THREE.CylinderGeometry(0.42, 0.72, 1.35, 18), m.skin, {
+    pos: [0, 0.25, 0.04],
   });
-  add(neck, new THREE.SphereGeometry(0.48, 16, 12), m.skinSoft, {
-    pos: [0, -0.15, 0.08],
-    scale: [1.05, 0.7, 0.9],
+  add(neck, new THREE.SphereGeometry(0.7, 16, 12), m.skinSoft, {
+    pos: [0, -0.15, 0.1],
+    scale: [1.1, 0.7, 0.9],
   });
-  add(neck, new THREE.SphereGeometry(0.4, 16, 12), m.skinPale, {
-    pos: [0, 0.35, 0.1],
+  add(neck, new THREE.SphereGeometry(0.48, 16, 12), m.skinPale, {
+    pos: [0, 0.55, 0.12],
     scale: [0.9, 0.85, 0.75],
   });
 }
@@ -408,72 +417,71 @@ function buildArmChain(m, side) {
   const s = side;
   const shoulder = new THREE.Group();
   shoulder.name = s < 0 ? 'L_shoulder' : 'R_shoulder';
-  add(shoulder, new THREE.SphereGeometry(0.36, 16, 14), m.skinPale, {
-    scale: [1.15, 1.0, 1.1],
+  add(shoulder, new THREE.SphereGeometry(0.55, 16, 14), m.skinPale, {
+    scale: [1.2, 1.05, 1.15],
   });
 
   const upper = new THREE.Group();
   upper.name = s < 0 ? 'L_upper' : 'R_upper';
-  upper.position.set(s * 0.05, -0.15, 0);
+  upper.position.set(s * 0.08, -0.2, 0.04);
   shoulder.add(upper);
-  add(upper, new THREE.CapsuleGeometry(0.26, 1.35, 8, 14), m.skin, {
-    pos: [0, -0.75, 0.05],
+  add(upper, new THREE.CapsuleGeometry(0.4, 2.35, 8, 14), m.skin, {
+    pos: [0, -1.3, 0.08],
   });
-  add(upper, new THREE.SphereGeometry(0.24, 14, 12), m.skinSoft, {
-    pos: [s * 0.02, -0.5, 0.2],
-    scale: [0.95, 1.3, 0.9],
+  add(upper, new THREE.SphereGeometry(0.38, 14, 12), m.skinSoft, {
+    pos: [s * 0.04, -0.85, 0.32],
+    scale: [0.95, 1.35, 0.9],
   });
 
   const forearm = new THREE.Group();
   forearm.name = s < 0 ? 'L_forearm' : 'R_forearm';
-  forearm.position.set(0, -1.55, 0.08);
+  forearm.position.set(0, -2.7, 0.1);
   upper.add(forearm);
-  add(forearm, new THREE.SphereGeometry(0.15, 12, 10), m.skinPale);
-  add(forearm, new THREE.CapsuleGeometry(0.2, 1.2, 6, 12), m.skin, {
-    pos: [0, -0.75, 0.08],
+  add(forearm, new THREE.SphereGeometry(0.28, 12, 10), m.skinPale);
+  add(forearm, new THREE.CapsuleGeometry(0.3, 2.05, 6, 12), m.skin, {
+    pos: [0, -1.2, 0.1],
   });
-  add(forearm, new THREE.SphereGeometry(0.18, 12, 10), m.skinSoft, {
-    pos: [0, -0.55, 0.18],
-    scale: [0.9, 1.2, 0.75],
+  add(forearm, new THREE.SphereGeometry(0.28, 12, 10), m.skinSoft, {
+    pos: [0, -0.85, 0.28],
+    scale: [0.9, 1.25, 0.75],
   });
 
   const hand = new THREE.Group();
   hand.name = s < 0 ? 'L_hand' : 'R_hand';
-  hand.position.set(0, -1.55, 0.15);
+  hand.position.set(0, -2.45, 0.18);
   forearm.add(hand);
   fillHand(hand, m, s);
 
-  // Rest pose: slight hang
-  shoulder.rotation.set(0.15, 0, s * 0.18);
-  upper.rotation.set(0.12, 0, 0);
-  forearm.rotation.set(0.15, 0, 0);
+  shoulder.rotation.set(0.12, 0, s * 0.16);
+  upper.rotation.set(0.1, 0, 0);
+  forearm.rotation.set(0.12, 0, 0);
 
   return { shoulder, upper, forearm, hand };
 }
 
 function fillHand(g, m, s) {
-  add(g, new THREE.BoxGeometry(0.32, 0.42, 0.16), m.skinSoft);
-  add(g, new THREE.SphereGeometry(0.14, 10, 8), m.skin, {
-    pos: [0, 0.05, 0.02],
+  add(g, new THREE.BoxGeometry(0.48, 0.62, 0.24), m.skinSoft);
+  add(g, new THREE.SphereGeometry(0.2, 10, 8), m.skin, {
+    pos: [0, 0.08, 0.03],
     scale: [1.2, 0.8, 0.9],
   });
   for (let i = 0; i < 4; i++) {
     const f = new THREE.Group();
-    f.position.set(s * (-0.1 + i * 0.065), -0.28, 0.02);
-    f.rotation.x = 0.45 + i * 0.05;
-    add(f, new THREE.CapsuleGeometry(0.032, 0.2, 4, 6), m.skinPale, { pos: [0, -0.1, 0] });
-    add(f, new THREE.CapsuleGeometry(0.028, 0.14, 4, 6), m.skin, {
-      pos: [0, -0.28, 0.03],
-      rot: [0.5, 0, 0],
+    f.position.set(s * (-0.16 + i * 0.1), -0.4, 0.03);
+    f.rotation.x = 0.4 + i * 0.05;
+    add(f, new THREE.CapsuleGeometry(0.05, 0.32, 4, 6), m.skinPale, { pos: [0, -0.16, 0] });
+    add(f, new THREE.CapsuleGeometry(0.042, 0.22, 4, 6), m.skin, {
+      pos: [0, -0.42, 0.04],
+      rot: [0.45, 0, 0],
     });
     g.add(f);
   }
   const thumb = new THREE.Group();
-  thumb.position.set(s * -0.18, 0.0, 0.05);
+  thumb.position.set(s * -0.26, 0.02, 0.08);
   thumb.rotation.set(0.3, 0, s * 1.0);
-  add(thumb, new THREE.CapsuleGeometry(0.035, 0.16, 4, 6), m.skinPale);
-  add(thumb, new THREE.CapsuleGeometry(0.03, 0.1, 4, 6), m.skin, {
-    pos: [0, -0.14, 0.02],
+  add(thumb, new THREE.CapsuleGeometry(0.052, 0.24, 4, 6), m.skinPale);
+  add(thumb, new THREE.CapsuleGeometry(0.045, 0.16, 4, 6), m.skin, {
+    pos: [0, -0.2, 0.03],
     rot: [0.35, 0, 0],
   });
   g.add(thumb);
@@ -481,45 +489,73 @@ function fillHand(g, m, s) {
 
 function buildLegChain(m, side) {
   const s = side;
+  const THIGH = 5.05;
+  const SHIN = 4.35;
+
   const thigh = new THREE.Group();
   thigh.name = s < 0 ? 'L_thigh' : 'R_thigh';
-  add(thigh, new THREE.CapsuleGeometry(0.42, 1.25, 8, 16), m.skin, {
-    pos: [0, -0.7, 0.05],
+  // Thick thigh meat from hip down to knee
+  add(thigh, new THREE.CapsuleGeometry(0.78, THIGH - 0.9, 10, 16), m.skin, {
+    pos: [0, -THIGH * 0.48, 0.08],
   });
-  add(thigh, new THREE.SphereGeometry(0.38, 16, 12), m.skinSoft, {
-    pos: [s * 0.04, -0.3, 0.2],
-    scale: [1.05, 1.35, 0.85],
+  add(thigh, new THREE.SphereGeometry(0.72, 16, 12), m.skinSoft, {
+    pos: [s * 0.08, -THIGH * 0.28, 0.32],
+    scale: [1.05, 1.4, 0.9],
+  });
+  add(thigh, new THREE.SphereGeometry(0.52, 14, 12), m.skinPale, {
+    pos: [s * 0.12, -THIGH * 0.55, -0.18],
+    scale: [0.9, 1.2, 0.8],
   });
 
   const shin = new THREE.Group();
   shin.name = s < 0 ? 'L_shin' : 'R_shin';
-  shin.position.set(0, -1.55, 0.05);
+  shin.position.set(0, -THIGH, 0.08);
   thigh.add(shin);
-  add(shin, new THREE.SphereGeometry(0.22, 12, 10), m.skinPale);
-  add(shin, new THREE.CapsuleGeometry(0.26, 1.2, 6, 14), m.skin, {
-    pos: [0, -0.7, 0],
+  // Knee
+  add(shin, new THREE.SphereGeometry(0.48, 14, 12), m.skinPale);
+  add(shin, new THREE.SphereGeometry(0.22, 10, 8), m.crease, {
+    pos: [0, 0.05, 0.38],
+    scale: [1.1, 0.7, 0.55],
+    cast: false,
   });
-  add(shin, new THREE.SphereGeometry(0.28, 14, 12), m.skinSoft, {
-    pos: [0, -0.45, -0.15],
-    scale: [0.95, 1.35, 0.85],
+  // Shin + calf
+  add(shin, new THREE.CapsuleGeometry(0.42, SHIN - 0.85, 8, 14), m.skin, {
+    pos: [0, -SHIN * 0.48, 0.02],
+  });
+  add(shin, new THREE.SphereGeometry(0.52, 14, 12), m.skinSoft, {
+    pos: [0, -SHIN * 0.32, -0.28],
+    scale: [0.95, 1.45, 0.9],
   });
 
   const foot = new THREE.Group();
   foot.name = s < 0 ? 'L_foot' : 'R_foot';
-  foot.position.set(0, -1.45, 0.05);
+  foot.position.set(0, -SHIN, 0.04);
   shin.add(foot);
-  add(foot, new THREE.SphereGeometry(0.14, 10, 8), m.skinPale);
-  add(foot, new THREE.BoxGeometry(0.36, 0.18, 0.75), m.skin, {
-    pos: [0, -0.12, 0.2],
+  // Ankle
+  add(foot, new THREE.SphereGeometry(0.32, 12, 10), m.skinPale);
+  add(foot, new THREE.SphereGeometry(0.18, 8, 8), m.crease, {
+    pos: [s * 0.22, -0.02, 0],
+    scale: [0.7, 1, 0.8],
+    cast: false,
+  });
+  // Planted sole — bottom sits on ground at rest
+  add(foot, new THREE.BoxGeometry(0.95, 0.38, 1.95), m.skin, {
+    pos: [0, -0.4, 0.52],
+  });
+  add(foot, new THREE.SphereGeometry(0.36, 10, 8), m.skinSoft, {
+    pos: [0, -0.28, 1.18],
+    scale: [1.2, 0.55, 0.95],
   });
   for (let i = 0; i < 4; i++) {
-    add(foot, new THREE.CapsuleGeometry(0.03, 0.14, 4, 6), m.skinPale, {
-      pos: [s * (-0.1 + i * 0.065), -0.14, 0.55],
+    add(foot, new THREE.CapsuleGeometry(0.07, 0.36, 4, 6), m.skinPale, {
+      pos: [s * (-0.3 + i * 0.18), -0.42, 1.48],
       rot: [Math.PI / 2, 0, 0],
     });
   }
 
-  thigh.rotation.set(0.04, s * 0.06, s * 0.04);
+  thigh.rotation.set(0.06, s * 0.04, s * 0.035);
+  shin.rotation.set(0.08, 0, 0);
+  foot.rotation.set(-0.12, 0, 0);
 
   return { thigh, shin, foot };
 }

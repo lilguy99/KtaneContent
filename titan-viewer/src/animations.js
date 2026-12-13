@@ -75,9 +75,9 @@ function breath(joints, t, amp = 1) {
   const b = Math.sin(t * 1.15) * 0.5 + 0.5;
   if (joints.chest) {
     joints.chest.scale.set(
-      1.1 + b * 0.03 * amp,
-      1.35 + b * 0.028 * amp,
-      0.88 + b * 0.025 * amp,
+      1.2 + b * 0.03 * amp,
+      1.22 + b * 0.028 * amp,
+      0.82 + b * 0.025 * amp,
     );
   }
   if (joints.belly) {
@@ -94,7 +94,7 @@ const DRIVERS = {
     applyBindRot(joints.torso, bind.torso, Math.sin(t * 0.4) * 0.02, Math.sin(t * 0.22) * 0.03, 0);
     applyBindRot(joints.L.shoulder, bind.L.shoulder, Math.sin(t * 0.6) * 0.04, 0, Math.sin(t * 0.5) * 0.03);
     applyBindRot(joints.R.shoulder, bind.R.shoulder, Math.sin(t * 0.6 + 1.2) * 0.045, 0, Math.sin(t * 0.5 + 0.8) * -0.03);
-    joints.hips.position.y = bind.hips.py + Math.sin(t * 1.15) * 0.02;
+    joints.hips.position.y = bind.hips.py + Math.sin(t * 1.15) * 0.05;
   },
 
   walk(joints, bind, t) {
@@ -103,7 +103,7 @@ const DRIVERS = {
     const swing = Math.sin(w);
     const swingOpp = Math.sin(w + Math.PI);
 
-    joints.hips.position.y = bind.hips.py + Math.abs(Math.sin(w)) * 0.08;
+    joints.hips.position.y = bind.hips.py + Math.abs(Math.sin(w)) * 0.18;
     joints.hips.rotation.y = Math.sin(w) * 0.08;
     applyBindRot(joints.torso, bind.torso, 0.06, Math.sin(w) * -0.06, Math.sin(w) * 0.04);
 
@@ -129,7 +129,7 @@ const DRIVERS = {
     const swing = Math.sin(w);
     const swingOpp = Math.sin(w + Math.PI);
 
-    joints.hips.position.y = bind.hips.py + Math.abs(Math.sin(w)) * 0.16;
+    joints.hips.position.y = bind.hips.py + Math.abs(Math.sin(w)) * 0.32;
     joints.hips.rotation.y = Math.sin(w) * 0.12;
     applyBindRot(joints.torso, bind.torso, 0.22, Math.sin(w) * -0.1, Math.sin(w) * 0.06);
 
@@ -163,12 +163,12 @@ const DRIVERS = {
     applyBindRot(joints.L.forearm, bind.L.forearm, 0.3 * wind, 0, 0);
     applyBindRot(joints.R.forearm, bind.R.forearm, 0.3 * wind, 0, 0);
 
-    joints.hips.position.y = bind.hips.py + hold * 0.12;
+    joints.hips.position.y = bind.hips.py + hold * 0.22;
     applyBindRot(joints.L.thigh, bind.L.thigh, -0.15 * wind, 0, 0.08);
     applyBindRot(joints.R.thigh, bind.R.thigh, -0.15 * wind, 0, -0.08);
 
     if (joints.chest) {
-      joints.chest.scale.set(1.1 + hold * 0.08, 1.35 + hold * 0.1, 0.88 + hold * 0.06);
+      joints.chest.scale.set(1.2 + hold * 0.08, 1.22 + hold * 0.1, 0.82 + hold * 0.06);
     }
   },
 
@@ -207,7 +207,7 @@ const DRIVERS = {
     applyBindRot(joints.torso, bind.torso, -0.25 * wind + 0.45 * strike, 0.15 * strike, 0);
     applyBindRot(joints.head, bind.head, 0.2 * strike, 0.1 * strike, 0);
 
-    joints.hips.position.y = bind.hips.py - strike * 0.25;
+    joints.hips.position.y = bind.hips.py - strike * 0.45;
     applyBindRot(joints.L.thigh, bind.L.thigh, 0.2 * strike, 0, 0);
     applyBindRot(joints.R.thigh, bind.R.thigh, -0.1 * strike, 0, 0);
   },
@@ -223,7 +223,7 @@ const DRIVERS = {
     applyBindRot(joints.R.foot, bind.R.foot, -0.3 * lift + 0.4 * slam, 0, 0);
 
     applyBindRot(joints.L.thigh, bind.L.thigh, 0.15 * slam, 0, 0.08);
-    joints.hips.position.y = bind.hips.py + lift * 0.2 - slam * 0.35 + settle * 0.05;
+    joints.hips.position.y = bind.hips.py + lift * 0.45 - slam * 0.7 + settle * 0.08;
     applyBindRot(joints.torso, bind.torso, 0.15 * slam, 0, -0.08 * slam);
     applyBindRot(joints.L.shoulder, bind.L.shoulder, 0.2 * slam, 0, 0.2);
     applyBindRot(joints.R.shoulder, bind.R.shoulder, -0.3 * lift + 0.4 * slam, 0, -0.25);
@@ -256,8 +256,8 @@ const DRIVERS = {
     applyBindRot(joints.L.forearm, bind.L.forearm, 0.6 * hit, 0, 0);
     applyBindRot(joints.R.forearm, bind.R.forearm, 0.6 * hit, 0, 0);
 
-    joints.hips.position.y = bind.hips.py - hit * 0.2 + Math.sin(t * 10) * 0.03 * wobble;
-    joints.hips.position.x = bind.hips.px - hit * 0.25 * (1 - recover);
+    joints.hips.position.y = bind.hips.py - hit * 0.4 + Math.sin(t * 10) * 0.05 * wobble;
+    joints.hips.position.x = bind.hips.px - hit * 0.45 * (1 - recover);
     applyBindRot(joints.L.thigh, bind.L.thigh, 0.25 * hit, 0, 0.15);
     applyBindRot(joints.R.thigh, bind.R.thigh, 0.15 * hit, 0, -0.1);
   },
@@ -282,13 +282,13 @@ const DRIVERS = {
     applyBindRot(joints.L.shin, bind.L.shin, 0.6 * fall, 0, 0);
     applyBindRot(joints.R.shin, bind.R.shin, 0.3 * fall, 0, 0);
 
-    joints.hips.position.y = bind.hips.py - 1.1 * fall - 0.15 * settle;
-    joints.hips.position.z = bind.hips.pz + 0.4 * fall;
-    joints.hips.rotation.x = 0.9 * fall;
-    joints.root.rotation.z = 0.15 * fall;
+    joints.hips.position.y = bind.hips.py * (1 - 0.78 * fall) - 0.2 * settle;
+    joints.hips.position.z = bind.hips.pz + 1.4 * fall;
+    joints.hips.rotation.x = 0.95 * fall;
+    joints.root.rotation.z = 0.12 * fall;
 
     if (joints.chest) {
-      joints.chest.scale.set(1.1 - settle * 0.05, 1.35 - settle * 0.08, 0.88);
+      joints.chest.scale.set(1.2 - settle * 0.05, 1.22 - settle * 0.08, 0.82);
     }
   },
 };
