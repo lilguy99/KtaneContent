@@ -11,9 +11,28 @@ const WALL_HALF = 78;
 const GATE_OPEN = 2.6;
 const GATE_HALF = GATE_OPEN * 0.5;
 
+const PLAYER_SPAWN = { x: 0, z: 22 };
+
+function facingTowardPlayer(x, z) {
+  return Math.atan2(PLAYER_SPAWN.x - x, PLAYER_SPAWN.z - z);
+}
+
+/**
+ * One titan on the central avenue, the rest on open crossings.
+ * Each stand was checked clear of building colliders (radius 3.1).
+ */
+export const TITAN_SPAWNS = [
+  { name: 'Central avenue', x: 0, z: -12, facing: 0 },
+  { name: 'West crossroad', x: -36, z: 10, facing: facingTowardPlayer(-36, 10) },
+  { name: 'East crossroad', x: 36, z: 10, facing: facingTowardPlayer(36, 10) },
+  { name: 'Northwest wall', x: -36, z: -42, facing: facingTowardPlayer(-36, -42) },
+  { name: 'Southeast quarter', x: 36, z: 58, facing: facingTowardPlayer(36, 58) },
+];
+
 export const SPAWNS = {
-  player: { x: 0, z: 22 },
-  titan: { x: 0, z: -12, facing: 0 },
+  player: PLAYER_SPAWN,
+  titan: TITAN_SPAWNS[0],
+  titans: TITAN_SPAWNS,
 };
 
 /** Centerlines the titan can fall back to when a block pins it. */
