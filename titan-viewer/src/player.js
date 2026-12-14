@@ -124,11 +124,11 @@ export function createPlayerController(scout, colliders, boundsRadius) {
       if (len > 0.05) {
         const nx = mx / len;
         const nz = mz / len;
-        // Camera-relative
+        // Camera-relative: +Z stick / W = into the scene (away from camera)
         const sin = Math.sin(camYaw);
         const cos = Math.cos(camYaw);
-        const wx = nx * cos + nz * sin;
-        const wz = -nx * sin + nz * cos;
+        const wx = nx * cos - nz * sin;
+        const wz = -nx * sin - nz * cos;
         state.facing = Math.atan2(wx, wz);
         scout.root.rotation.y = state.facing;
         const speed = MOVE_SPEED * Math.min(1, len);

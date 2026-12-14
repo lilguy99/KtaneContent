@@ -74,7 +74,9 @@ export function createGame({
 
   const _camTarget = new THREE.Vector3();
   function updateCamera(dt, lookDX, lookDY) {
-    cam.yaw -= lookDX * 0.005;
+    // Drag right → yaw increases → orbit clockwise → look right (standard TPS)
+    cam.yaw += lookDX * 0.005;
+    // Drag up (negative DY) raises view / lowers pitch offset
     cam.pitch -= lookDY * 0.0035;
     cam.pitch = Math.max(-0.05, Math.min(1.25, cam.pitch));
 
