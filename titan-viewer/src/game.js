@@ -3,6 +3,11 @@ import { createScout, createPlayerController } from './player.js';
 import { createTitanCombat } from './titanAI.js';
 import { createControls } from './controls.js';
 
+const PLAY_FOV = 78;
+const VIEWER_FOV = 32;
+const CAM_MARGIN = 0.45;
+const CAM_MIN_DIST = 1.6;
+
 export function createGame({
   scene,
   camera,
@@ -10,6 +15,7 @@ export function createGame({
   joints,
   animator,
   colliders,
+  occluders = [],
   boundsRadius,
   ui,
 }) {
@@ -23,7 +29,14 @@ export function createGame({
     yaw: 0,
     pitch: 0.32,
     dist: 11.5,
+    desiredDist: 11.5,
   };
+
+  const raycaster = new THREE.Raycaster();
+  const _pivot = new THREE.Vector3();
+  const _desired = new THREE.Vector3();
+  const _dir = new THREE.Vector3();
+  const _camTarget = new THREE.Vector3();
 
   function syncCamBehindPlayer() {
     cam.yaw = player.state.facing + Math.PI;
@@ -32,11 +45,23 @@ export function createGame({
   let mode = 'play'; // play | viewer
   let ended = null; // 'win' | 'lose' | null
 
+  function applyPlayFov() {
+    camera.fov = PLAY_FOV;
+    camera.updateProjectionMatrix();
+  }
+
+  function applyViewerFov() {
+    camera.fov = VIEWER_FOV;
+    camera.updateProjectionMatrix();
+  }
+
   function setMode(next) {
     mode = next;
     ui.root.classList.toggle('mode-play', mode === 'play');
     ui.root.classList.toggle('mode-viewer', mode === 'viewer');
     ui.modeBtn.textContent = mode === 'play' ? 'Viewer' : 'Play';
+    if (mode === 'play') applyPlayFov();
+    else applyViewerFov();
   }
 
   ui.modeBtn.addEventListener('click', () => {
@@ -53,6 +78,7 @@ export function createGame({
     player.reset();
     titan.reset();
     cam.pitch = 0.32;
+    cam.desiredDist = cam.dist;
     syncCamBehindPlayer();
     ui.overlay.hidden = true;
     ui.overlay.classList.remove('win', 'lose');
@@ -72,23 +98,58 @@ export function createGame({
     ui.attackCd.style.setProperty('--cd', String(player.attackCdNorm));
   }
 
-  const _camTarget = new THREE.Vector3();
+  function occludedCameraDistance(pivot, desired) {
+    _dir.copy(desired).sub(pivot);
+    const full = _dir.length();
+    if (full < 1e-4 || !occluders.length) return full;
+    _dir.multiplyScalar(1 / full);
+    raycaster.set(pivot, _dir);
+    raycaster.far = full;
+    raycaster.near = 0.05;
+    const hits = raycaster.intersectObjects(occluders, false);
+    if (!hits.length) return full;
+    const hit = hits[0];
+    return Math.max(CAM_MIN_DIST, hit.distance - CAM_MARGIN);
+  }
+
   function updateCamera(dt, lookDX, lookDY) {
-    // Drag right → yaw increases → orbit clockwise → look right (standard TPS)
-    cam.yaw += lookDX * 0.005;
-    // Drag up (negative DY) raises view / lowers pitch offset
-    cam.pitch -= lookDY * 0.0035;
+    // Orbit: cam = target + (sin(yaw)*d, sin(pitch)*d, cos(yaw)*d).
+    // Increasing yaw moves the camera position to the right, which turns the
+    // look direction LEFT — so drag-right must decrease yaw.
+    cam.yaw -= lookDX * 0.005;
+    // Increasing pitch raises the camera (look more down). Drag down = +lookDY
+    // should look down → increase pitch.
+    cam.pitch += lookDY * 0.0035;
     cam.pitch = Math.max(-0.05, Math.min(1.25, cam.pitch));
 
     const target = scout.root.position;
-    const cx = target.x + Math.sin(cam.yaw) * cam.dist * Math.cos(cam.pitch);
-    const cy = target.y + scout.eyeHeight + 2.2 + Math.sin(cam.pitch) * cam.dist * 0.95;
-    const cz = target.z + Math.cos(cam.yaw) * cam.dist * Math.cos(cam.pitch);
+    _pivot.set(target.x, target.y + scout.eyeHeight, target.z);
+
+    const cosP = Math.cos(cam.pitch);
+    const sinP = Math.sin(cam.pitch);
+    _desired.set(
+      _pivot.x + Math.sin(cam.yaw) * cam.dist * cosP,
+      _pivot.y + 2.2 + sinP * cam.dist * 0.95,
+      _pivot.z + Math.cos(cam.yaw) * cam.dist * cosP,
+    );
+
+    const blocked = occludedCameraDistance(_pivot, _desired);
+    const idealLen = _desired.distanceTo(_pivot);
+    const targetDist = Math.min(idealLen, blocked);
+    // Smoothly pull in when blocked; ease back out a bit slower
+    const pullAlpha = 1 - Math.exp(-(blocked < cam.desiredDist ? 18 : 8) * dt);
+    cam.desiredDist += (targetDist - cam.desiredDist) * pullAlpha;
+
+    const scale = idealLen > 1e-4 ? cam.desiredDist / idealLen : 1;
+    const cx = _pivot.x + (_desired.x - _pivot.x) * scale;
+    const cy = _pivot.y + (_desired.y - _pivot.y) * scale;
+    const cz = _pivot.z + (_desired.z - _pivot.z) * scale;
+
     const alpha = 1 - Math.exp(-10 * dt);
     camera.position.x += (cx - camera.position.x) * alpha;
     camera.position.y += (cy - camera.position.y) * alpha;
     camera.position.z += (cz - camera.position.z) * alpha;
-    _camTarget.set(target.x, target.y + scout.eyeHeight, target.z);
+    _camTarget.copy(_pivot);
     camera.lookAt(_camTarget);
   }
 
