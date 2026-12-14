@@ -7,11 +7,14 @@ const TITAN_RADIUS = 2.4;
 const WALK_SPEED = 4.1;
 const FAR_SPEED = 5.4;
 const ROAM_RANGE = 78;
+const AGGRO_RANGE = 30;
+const LEASH = 20;
+const CHAIN_GAP = 3.6;
 
 const WARN = { stomp: 'STOMP', smash: 'SMASH', grab: 'GRAB', roar: 'ROAR' };
 const TINT = { stomp: 0xff7a32, smash: 0xff3a2a, grab: 0xc45cff, roar: 0xffcc44 };
 
-export function createTitanCombat(titanRoot, joints, animator, colliders, boundsRadius, scene, spawn, streets) {
+export function createTitanCombat(titanRoot, joints, animator, colliders, boundsRadius, scene, spawn, streets, gate) {
   const state = {
     hp: TITAN_HP,
     maxHp: TITAN_HP,
@@ -20,7 +23,7 @@ export function createTitanCombat(titanRoot, joints, animator, colliders, bounds
     phaseT: 0,
     attack: null,
     staggerT: 0,
-    attackCd: ATTACK_PACE.opener,
+    attackCd: ATTACK_PACE.opener + (spawn?.order || 0) * 3.2,
     facing: spawn?.facing ?? 0,
     roam: 'approach',
     roamT: 5,
@@ -30,6 +33,22 @@ export function createTitanCombat(titanRoot, joints, animator, colliders, bounds
     unstuckT: 0,
     unstuck: null,
   };
+
+  const home = {
+    x: spawn?.x ?? 0,
+    z: spawn?.z ?? -12,
+    facing: spawn?.facing ?? 0,
+  };
+  let neighbors = [];
+  let flashT = 0;
+  let flashKind = 'body';
+  const flashMats = [];
+  titanRoot.traverse((obj) => {
+    const mat = obj.material;
+    if (!obj.isMesh || !mat || !mat.emissive || mat.userData._titanFlash) return;
+    mat.userData._titanFlash = true;
+    flashMats.push({ mat, color: mat.emissive.getHex(), intensity: mat.emissiveIntensity || 0 });
+  });
 
   const ringMat = new THREE.MeshBasicMaterial({
     color: 0xff4422,
@@ -163,7 +182,7 @@ export function createTitanCombat(titanRoot, joints, animator, colliders, bounds
     const beforeZ = titanRoot.position.z;
     const nx = beforeX + fx * speed * dt;
     const nz = beforeZ + fz * speed * dt;
-    const r = resolveWorld(nx, nz, TITAN_RADIUS, colliders, boundsRadius - 2);
+    const r = resolveWorld(nx, nz, TITAN_RADIUS, colliders, boundsRadius - 2, neighbors);
     titanRoot.position.x = r.x;
     titanRoot.position.z = r.z;
     const moved = Math.hypot(r.x - beforeX, r.z - beforeZ);
@@ -207,6 +226,10 @@ export function createTitanCombat(titanRoot, joints, animator, colliders, bounds
     state.steer = 0;
     state.unstuckT = 0;
     animator.play(name);
+    if (gate) {
+      const total = spec.windup + spec.active + spec.recover;
+      gate.quietUntil = Math.max(gate.quietUntil, gate.time + total + CHAIN_GAP);
+    }
   }
 
   function chooseAttack(d) {
@@ -225,12 +248,42 @@ export function createTitanCombat(titanRoot, joints, animator, colliders, bounds
     return null;
   }
 
+  function flash(kind) {
+    flashKind = kind || 'body';
+    flashT = kind === 'nape' ? 0.28 : kind === 'leg' ? 0.18 : 0.12;
+  }
+
+  function applyFlash(dt) {
+    if (flashT <= 0) return;
+    flashT = Math.max(0, flashT - dt);
+    const peak = flashKind === 'nape' ? 0.9 : flashKind === 'leg' ? 0.55 : 0.38;
+    const u = flashT <= 0 ? 0 : peak * Math.min(1, flashT / 0.1);
+    const tint = flashKind === 'nape' ? 0xffe2a8 : 0xffc2a4;
+    for (let i = 0; i < flashMats.length; i++) {
+      const slot = flashMats[i];
+      if (u <= 0) {
+        slot.mat.emissive.setHex(slot.color);
+        slot.mat.emissiveIntensity = slot.intensity;
+      } else {
+        slot.mat.emissive.setHex(tint);
+        slot.mat.emissiveIntensity = slot.intensity + u;
+      }
+    }
+  }
+
   function applyHit(amount, kind) {
     if (!state.alive) return false;
     state.hp = Math.max(0, state.hp - amount);
+    flash(kind);
     if (kind === 'nape' || kind === 'leg') {
       state.phase = 'stagger';
       state.staggerT = kind === 'nape' ? 1.45 : 1.05;
+      state.attack = null;
+      clearTelegraph();
+      animator.play('stagger');
+    } else if (kind === 'body' && state.phase !== 'attack' && state.phase !== 'death') {
+      state.phase = 'stagger';
+      state.staggerT = 0.34;
       state.attack = null;
       clearTelegraph();
       animator.play('stagger');
@@ -281,8 +334,20 @@ export function createTitanCombat(titanRoot, joints, animator, colliders, bounds
     }
   }
 
+  function holdAt(x, z, dt, clip) {
+    faceToward(x, z, dt, 0.7);
+    if (animator.current !== clip && animator.current !== 'stagger' && animator.current !== 'death') {
+      animator.play(clip);
+    }
+  }
+
+  function homeDist() {
+    return Math.hypot(titanRoot.position.x - home.x, titanRoot.position.z - home.z);
+  }
+
   function update(dt, playerPos, playerRadius = 0.38) {
     animator.update(dt);
+    applyFlash(dt);
     if (!state.alive) {
       clearTelegraph();
       titanRoot.rotation.y = state.facing;
@@ -355,13 +420,45 @@ export function createTitanCombat(titanRoot, joints, animator, colliders, bounds
 
     const d = distToPlayer(playerPos);
     titanRoot.rotation.y = state.facing;
-    roamUpdate(dt, playerPos, d);
 
-    if (state.attackCd <= 0 && state.phase !== 'attack') {
-      const commit = Math.random() < ATTACK_PACE.commitChance;
-      const pick = commit ? chooseAttack(d) : null;
-      if (pick) startAttack(pick);
-      else state.attackCd = d > 20 ? ATTACK_PACE.outOfRange : ATTACK_PACE.declinedMin + Math.random() * ATTACK_PACE.declinedJitter;
+    // Stay on their own crossing until the scout is close, then use the
+    // existing roam and strike timing. A shared gate keeps a second titan
+    // from starting a strike while one is still resolving.
+    if (d > AGGRO_RANGE) {
+      const hd = homeDist();
+      if (hd > 2.4) {
+        if (animator.current !== 'walk') animator.play('walk');
+        moveToward(home.x, home.z, WALK_SPEED, dt);
+      } else {
+        const look = d < AGGRO_RANGE + 16;
+        if (look) holdAt(playerPos.x, playerPos.z, dt, 'look');
+        else holdAt(home.x + Math.sin(home.facing) * 6, home.z + Math.cos(home.facing) * 6, dt, 'idle');
+      }
+      if (state.attackCd <= 0) state.attackCd = ATTACK_PACE.outOfRange;
+    } else {
+      const fromHome = Math.hypot(playerPos.x - home.x, playerPos.z - home.z);
+      let aimX = playerPos.x;
+      let aimZ = playerPos.z;
+      if (fromHome > LEASH) {
+        const s = LEASH / fromHome;
+        aimX = home.x + (playerPos.x - home.x) * s;
+        aimZ = home.z + (playerPos.z - home.z) * s;
+      }
+      const toAim = Math.hypot(aimX - titanRoot.position.x, aimZ - titanRoot.position.z);
+      if (fromHome > LEASH && toAim < 1.7) holdAt(playerPos.x, playerPos.z, dt, 'look');
+      else roamUpdate(dt, { x: aimX, y: playerPos.y, z: aimZ }, d);
+
+      if (state.attackCd <= 0 && state.phase !== 'attack') {
+        if (gate && gate.time < gate.quietUntil) {
+          const wait = gate.quietUntil - gate.time;
+          state.attackCd = wait + 0.45 + Math.random() * 1.6;
+        } else {
+          const commit = Math.random() < ATTACK_PACE.commitChance;
+          const pick = commit ? chooseAttack(d) : null;
+          if (pick) startAttack(pick);
+          else state.attackCd = d > 20 ? ATTACK_PACE.outOfRange : ATTACK_PACE.declinedMin + Math.random() * ATTACK_PACE.declinedJitter;
+        }
+      }
     }
 
     glintMat.opacity = 0.7 + Math.sin(state.phaseT * 3) * 0.2;
@@ -374,7 +471,13 @@ export function createTitanCombat(titanRoot, joints, animator, colliders, bounds
     state.phase = 'idle';
     state.attack = null;
     state.staggerT = 0;
-    state.attackCd = ATTACK_PACE.opener;
+    state.attackCd = ATTACK_PACE.opener + (spawn?.order || 0) * 3.2;
+    flashT = 0;
+    for (let i = 0; i < flashMats.length; i++) {
+      const slot = flashMats[i];
+      slot.mat.emissive.setHex(slot.color);
+      slot.mat.emissiveIntensity = slot.intensity;
+    }
     state.facing = spawn?.facing ?? 0;
     state.roam = 'approach';
     state.roamT = 6;
@@ -402,5 +505,9 @@ export function createTitanCombat(titanRoot, joints, animator, colliders, bounds
     getBodyCircle() {
       return { x: titanRoot.position.x, z: titanRoot.position.z, r: TITAN_RADIUS * 0.92 };
     },
+    setNeighbors(list) {
+      neighbors = list || [];
+    },
+    name: spawn?.name || 'Titan',
   };
 }

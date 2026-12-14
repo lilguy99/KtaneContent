@@ -87,11 +87,15 @@ const map = createDistrictMap();
 scene.add(map.root);
 map.root.updateMatrixWorld(true);
 
-const { root: titan, joints, bind } = createRiftTitan();
-titan.position.y = 0;
-scene.add(titan);
-
-const animator = createAnimator(joints, bind);
+const titanActors = map.spawns.titans.map((spawn) => {
+  const { root, joints, bind } = createRiftTitan();
+  root.position.set(spawn.x, 0, spawn.z);
+  root.rotation.y = spawn.facing;
+  scene.add(root);
+  const animator = createAnimator(joints, bind);
+  return { root, joints, bind, animator, spawn };
+});
+const animator = titanActors[0].animator;
 
 // ——— Viewer animation UI ———
 const buttonsEl = document.getElementById('anim-buttons');
@@ -106,7 +110,7 @@ CLIPS.forEach((clip) => {
   btn.dataset.id = clip.id;
   btn.addEventListener('click', () => {
     if (game.mode !== 'viewer') return;
-    animator.play(clip.id);
+    for (let i = 0; i < titanActors.length; i++) titanActors[i].animator.play(clip.id);
     setActive(clip.id);
   });
   buttonsEl.appendChild(btn);
@@ -145,9 +149,7 @@ scene.add(ash);
 const game = createGame({
   scene,
   camera,
-  titanRoot: titan,
-  joints,
-  animator,
+  titans: titanActors,
   colliders: map.colliders,
   occluders: map.occluders,
   boundsRadius: map.bounds.radius,
@@ -164,6 +166,7 @@ const game = createGame({
     titanHpFill: document.getElementById('titan-hp-fill'),
     playerHpText: document.getElementById('player-hp-text'),
     titanHpText: document.getElementById('titan-hp-text'),
+    titanLabel: document.getElementById('titan-label'),
     dashCd: document.getElementById('dash-cd'),
     attackCd: document.getElementById('attack-cd'),
     callout: document.getElementById('callout'),
@@ -171,7 +174,7 @@ const game = createGame({
       const play = mode === 'play';
       controls.enabled = !play;
       if (!play) {
-        animator.play('idle');
+        for (let i = 0; i < titanActors.length; i++) titanActors[i].animator.play('idle');
         setActive('idle');
         camera.fov = 32;
         camera.updateProjectionMatrix();
@@ -203,7 +206,7 @@ function animate() {
   if (game.mode === 'play') {
     game.update(dt);
   } else {
-    animator.update(dt);
+    for (let i = 0; i < titanActors.length; i++) titanActors[i].animator.update(dt);
     if (animator.finished && !wasFinished) {
       const clip = CLIPS.find((c) => c.id === animator.current);
       if (clip && !clip.loop) statusEl.textContent = `Done: ${clip.name} (click another)`;
