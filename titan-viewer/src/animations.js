@@ -14,6 +14,23 @@ export const CLIPS = [
   { id: 'death', name: 'Death', loop: false, duration: 2.4 },
 ];
 
+/** Seconds to sample when baking a clip to glTF. One-shots use `duration`. */
+export function clipBakeDuration(clip) {
+  if (clip.duration != null) return clip.duration;
+  switch (clip.id) {
+    case 'idle':
+      return 4;
+    case 'walk':
+      return (Math.PI * 2) / 2.4;
+    case 'run':
+      return (Math.PI * 2) / 4.2;
+    case 'look':
+      return (Math.PI * 2) / 0.55;
+    default:
+      return 2;
+  }
+}
+
 export function createAnimator(joints, bind) {
   let current = 'idle';
   let time = 0;
@@ -83,6 +100,21 @@ function breath(joints, t, amp = 1) {
   if (joints.belly) {
     joints.belly.scale.set(1 + b * 0.012 * amp, 1 + b * 0.022 * amp, 1 + b * 0.02 * amp);
   }
+  swayHair(joints, t, 0.7 * amp);
+}
+
+function swayHair(joints, t, amp = 1) {
+  const h = joints.hair;
+  if (!h) return;
+  const a = amp * 0.14;
+  h.root.rotation.x = Math.sin(t * 1.05) * a * 0.5;
+  h.root.rotation.z = Math.sin(t * 0.7) * a * 0.6;
+  h.left.rotation.z = 0.12 + Math.sin(t * 1.25 + 0.4) * a * 1.6;
+  h.left.rotation.x = Math.sin(t * 1.0) * a * 1.15;
+  h.right.rotation.z = -0.12 + Math.sin(t * 1.25 + 1.6) * a * 1.6;
+  h.right.rotation.x = Math.sin(t * 1.0 + 0.6) * a * 1.15;
+  h.tail.rotation.x = 0.22 + Math.sin(t * 1.1 + 0.8) * a * 2.1;
+  h.tail.rotation.z = Math.sin(t * 0.8) * a * 1.4;
 }
 
 /* ───────── clip drivers ───────── */

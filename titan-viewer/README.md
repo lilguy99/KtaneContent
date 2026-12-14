@@ -1,6 +1,8 @@
-# Rift Titan Viewer
+# Rift Titan Scout
 
-Browser demo of an original titan-like humanoid built with **Three.js** procedural geometry (not a copy of any specific Attack on Titan character).
+Playable browser game: a nimble scout fights the original **Rift Titan** in a ruined district. Built with **Three.js** procedural geometry (not a copy of any Attack on Titan character).
+
+Defaults to **Play** mode. Use the **Viewer** button for the orbit inspector and animation panel.
 
 ## Run
 
@@ -19,18 +21,36 @@ npm run build
 npm run preview
 ```
 
-## Controls
+## Play controls
 
-- **Left drag** — orbit
-- **Scroll** — zoom
-- **Right drag** — pan
-- **Animation panel** (top-right) — click a clip to play
+### Desktop
+- **WASD / Arrows** — move
+- **Mouse drag** — look (RMB = pointer lock)
+- **Space** — jump (double-tap Space or **Shift** — dash with brief i-frames)
+- **Click / F** — slash (air slash for nape; grounded hits work on legs/body)
+- Stagger the titan via **nape** (aerial) or **legs**, deplete its HP to win
+
+### Mobile
+- **Left stick** — move
+- **Right half drag** — look
+- **Jump / Dash / Attack** buttons (bottom-right)
+
+### Viewer mode
+- **Left drag** — orbit · **Scroll** — zoom · animation panel clips
 
 ### Animation clips
 
 Idle, Walk, Run / Charge, Roar, Grab / Reach, Smash, Stomp, Look Around, Hit / Stagger, Death
 
-Looping clips keep playing; one-shots hold their end pose until you pick another.
+## Unity / GLB
+
+Bake the titan (mesh, joint hierarchy, and all clips) to a `.glb`:
+
+```bash
+npm run export:glb
+```
+
+See `UNITY_IMPORT.md` for a pointer to the full Unity import guide.
 
 ## Design
 

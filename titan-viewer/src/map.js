@@ -2,10 +2,12 @@ import * as THREE from 'three';
 
 /**
  * Simple original ruined-district map (AoT-inspired wall + blocks, not a named location).
+ * Returns { root, colliders, bounds } for gameplay.
  */
 export function createDistrictMap() {
   const root = new THREE.Group();
   root.name = 'DistrictMap';
+  const colliders = [];
 
   const stone = mat(0x5a5652, 0.88, 0.04);
   const stoneLite = mat(0x6e6862, 0.84, 0.03);
@@ -14,57 +16,64 @@ export function createDistrictMap() {
   const dirt = mat(0x3a342e, 0.94, 0.02);
   const brick = mat(0x6a4c44, 0.86, 0.03);
 
-  // Ground plaza
   const ground = new THREE.Mesh(new THREE.CircleGeometry(42, 72), dirt);
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   root.add(ground);
 
-  // Inner cracked cobble disc
   const cobble = new THREE.Mesh(new THREE.CircleGeometry(9.5, 48), stone);
   cobble.rotation.x = -Math.PI / 2;
   cobble.position.y = 0.02;
   cobble.receiveShadow = true;
   root.add(cobble);
 
-  // Distant district wall (original, not Maria/Rose/Sina)
-  addWallArc(root, stone, stoneLite, brick);
+  addWallArc(root, stone, stoneLite, brick, colliders);
 
-  // Ruined city blocks around the plaza
-  addBuilding(root, plaster, roof, brick, { x: -12.5, z: -8.4, w: 3.2, d: 2.6, h: 4.2, rot: 0.12, broken: true });
-  addBuilding(root, plaster, roof, brick, { x: -14.2, z: 3.6, w: 2.4, d: 2.8, h: 5.6, rot: -0.08 });
-  addBuilding(root, stoneLite, roof, brick, { x: 13.2, z: -7.4, w: 3.6, d: 2.2, h: 3.4, rot: 0.2, broken: true });
-  addBuilding(root, plaster, roof, brick, { x: 14.6, z: 5.2, w: 2.8, d: 3.0, h: 6.1, rot: -0.15 });
-  addBuilding(root, stoneLite, roof, brick, { x: 8.8, z: 13.2, w: 4.0, d: 2.4, h: 3.8, rot: 0.05, broken: true });
-  addBuilding(root, plaster, roof, brick, { x: -8.2, z: 13.8, w: 2.6, d: 3.2, h: 4.8, rot: 0.18 });
+  const buildings = [
+    { x: -12.5, z: -8.4, w: 3.2, d: 2.6, h: 4.2, rot: 0.12, broken: true },
+    { x: -14.2, z: 3.6, w: 2.4, d: 2.8, h: 5.6, rot: -0.08 },
+    { x: 13.2, z: -7.4, w: 3.6, d: 2.2, h: 3.4, rot: 0.2, broken: true },
+    { x: 14.6, z: 5.2, w: 2.8, d: 3.0, h: 6.1, rot: -0.15 },
+    { x: 8.8, z: 13.2, w: 4.0, d: 2.4, h: 3.8, rot: 0.05, broken: true },
+    { x: -8.2, z: 13.8, w: 2.6, d: 3.2, h: 4.8, rot: 0.18 },
+  ];
+  buildings.forEach((b) => addBuilding(root, plaster, roof, brick, b, colliders));
 
-  // Low rubble around titan feet (keep plaza mostly clear)
-  addRubble(root, stone, { x: -6.2, z: 5.4, s: 0.9 });
-  addRubble(root, brick, { x: 6.8, z: 4.2, s: 0.7 });
-  addRubble(root, stoneLite, { x: -7.2, z: -5.4, s: 1.1 });
-  addRubble(root, stone, { x: 7.6, z: -4.8, s: 0.8 });
-  addRubble(root, plaster, { x: 4.4, z: 7.2, s: 0.55 });
+  addRubble(root, stone, { x: -6.2, z: 5.4, s: 0.9 }, colliders);
+  addRubble(root, brick, { x: 6.8, z: 4.2, s: 0.7 }, colliders);
+  addRubble(root, stoneLite, { x: -7.2, z: -5.4, s: 1.1 }, colliders);
+  addRubble(root, stone, { x: 7.6, z: -4.8, s: 0.8 }, colliders);
+  addRubble(root, plaster, { x: 4.4, z: 7.2, s: 0.55 }, colliders);
 
-  // Fallen wall segment in the plaza
   const fallen = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.7, 1.4), stone);
   fallen.position.set(-5.4, 0.38, -7.2);
   fallen.rotation.set(0.12, 0.4, 0.08);
   fallen.castShadow = true;
   fallen.receiveShadow = true;
   root.add(fallen);
+  colliders.push(aabbFromCenter(-5.4, -7.2, 5.2, 2.2));
 
-  // Simple lamp posts
   addLamp(root, stoneLite, { x: -6.2, z: 1.2 });
   addLamp(root, stoneLite, { x: 6.4, z: -1.6 });
 
-  return root;
+  return {
+    root,
+    colliders,
+    bounds: { radius: 20 },
+  };
 }
 
 function mat(color, roughness, metalness) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness });
 }
 
-function addWallArc(root, stone, stoneLite, brick) {
+function aabbFromCenter(x, z, w, d) {
+  const hw = w * 0.5;
+  const hd = d * 0.5;
+  return { minX: x - hw, maxX: x + hw, minZ: z - hd, maxZ: z + hd };
+}
+
+function addWallArc(root, stone, stoneLite, brick, colliders) {
   const wall = new THREE.Group();
   wall.position.set(0, 0, -18);
 
@@ -73,8 +82,10 @@ function addWallArc(root, stone, stoneLite, brick) {
   curtain.castShadow = true;
   curtain.receiveShadow = true;
   wall.add(curtain);
+  // Wall body as one long collider (gate opening is still blocked for simplicity near edges)
+  colliders.push({ minX: -24, maxX: -2.2, minZ: -19.4, maxZ: -16.6 });
+  colliders.push({ minX: 2.2, maxX: 24, minZ: -19.4, maxZ: -16.6 });
 
-  // Battlement nubs
   for (let i = -8; i <= 8; i++) {
     const merlon = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.3, 2.6), stoneLite);
     merlon.position.set(i * 2.6, 10.1, 0);
@@ -82,7 +93,6 @@ function addWallArc(root, stone, stoneLite, brick) {
     wall.add(merlon);
   }
 
-  // Gate recess (open)
   const gate = new THREE.Mesh(new THREE.BoxGeometry(5.2, 6.2, 2.6), brick);
   gate.position.set(0, 3.1, 0.15);
   wall.add(gate);
@@ -93,7 +103,6 @@ function addWallArc(root, stone, stoneLite, brick) {
   hole.position.set(0, 2.4, 0.2);
   wall.add(hole);
 
-  // Side towers
   [-1, 1].forEach((s) => {
     const tower = new THREE.Mesh(new THREE.BoxGeometry(4.2, 13, 4.2), stoneLite);
     tower.position.set(s * 16, 6.5, 0.4);
@@ -104,12 +113,13 @@ function addWallArc(root, stone, stoneLite, brick) {
     cap.position.set(s * 16, 13.2, 0.4);
     cap.castShadow = true;
     wall.add(cap);
+    colliders.push(aabbFromCenter(s * 16, -17.6, 4.6, 4.6));
   });
 
   root.add(wall);
 }
 
-function addBuilding(root, plaster, roof, brick, { x, z, w, d, h, rot = 0, broken = false }) {
+function addBuilding(root, plaster, roof, brick, { x, z, w, d, h, rot = 0, broken = false }, colliders) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
   g.rotation.y = rot;
@@ -134,7 +144,6 @@ function addBuilding(root, plaster, roof, brick, { x, z, w, d, h, rot = 0, broke
     g.add(jagged);
   }
 
-  // Window pits
   const cols = Math.max(1, Math.floor(w));
   const rows = Math.max(1, Math.floor(bodyH / 1.4));
   for (let r = 0; r < rows; r++) {
@@ -149,9 +158,12 @@ function addBuilding(root, plaster, roof, brick, { x, z, w, d, h, rot = 0, broke
   }
 
   root.add(g);
+  // Approximate world AABB (inflate slightly for rotation)
+  const pad = Math.max(w, d) * 0.15;
+  colliders.push(aabbFromCenter(x, z, w + pad, d + pad));
 }
 
-function addRubble(root, mat, { x, z, s }) {
+function addRubble(root, mat, { x, z, s }, colliders) {
   const pile = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), mat);
   pile.position.set(x, s * 0.35, z);
   pile.rotation.set(0.3, 0.8, 0.2);
@@ -159,6 +171,7 @@ function addRubble(root, mat, { x, z, s }) {
   pile.castShadow = true;
   pile.receiveShadow = true;
   root.add(pile);
+  colliders.push(aabbFromCenter(x, z, s * 1.6, s * 1.4));
 }
 
 function addLamp(root, mat, { x, z }) {
