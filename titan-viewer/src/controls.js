@@ -106,6 +106,7 @@ export function createControls({
     const nx = (dx / len) * c;
     const ny = (dy / len) * c;
     stickKnobEl.style.transform = `translate(${nx}px, ${ny}px)`;
+    // Screen: right = +X, up = -Y → stick forward (thumb up) = +moveZ
     stickVec.x = nx / max;
     stickVec.z = -ny / max;
   }
