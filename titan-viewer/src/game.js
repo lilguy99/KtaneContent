@@ -44,6 +44,34 @@ export function createGame({
 
   let mode = 'play'; // play | viewer
   let ended = null; // 'win' | 'lose' | null
+  let shake = 0;
+  let banner = '';
+  let bannerKind = 'danger';
+  let bannerT = 0;
+
+  function showBanner(text, kind) {
+    banner = text;
+    bannerKind = kind;
+    bannerT = 0.75;
+  }
+
+  function syncBanner(warning) {
+    const el = ui.callout;
+    if (!el) return;
+    if (warning) {
+      el.hidden = false;
+      el.textContent = warning;
+      el.className = 'callout danger';
+      return;
+    }
+    if (bannerT > 0) {
+      el.hidden = false;
+      el.textContent = banner;
+      el.className = `callout ${bannerKind}`;
+      return;
+    }
+    el.hidden = true;
+  }
 
   function applyPlayFov() {
     camera.fov = PLAY_FOV;
@@ -61,7 +89,11 @@ export function createGame({
     ui.root.classList.toggle('mode-viewer', mode === 'viewer');
     ui.modeBtn.textContent = mode === 'play' ? 'Viewer' : 'Play';
     if (mode === 'play') applyPlayFov();
-    else applyViewerFov();
+    else {
+      applyViewerFov();
+      ui.root.classList.remove('hurt');
+      if (ui.callout) ui.callout.hidden = true;
+    }
   }
 
   ui.modeBtn.addEventListener('click', () => {
@@ -82,6 +114,10 @@ export function createGame({
     syncCamBehindPlayer();
     ui.overlay.hidden = true;
     ui.overlay.classList.remove('win', 'lose');
+    bannerT = 0;
+    shake = 0;
+    ui.root.classList.remove('hurt');
+    if (ui.callout) ui.callout.hidden = true;
     updateHud();
   }
 
@@ -149,6 +185,13 @@ export function createGame({
     camera.position.x += (cx - camera.position.x) * alpha;
     camera.position.y += (cy - camera.position.y) * alpha;
     camera.position.z += (cz - camera.position.z) * alpha;
+    if (shake > 0) {
+      const mag = Math.min(0.08, shake * 0.2);
+      camera.position.x += (Math.random() - 0.5) * mag;
+      camera.position.y += (Math.random() - 0.5) * mag * 0.45;
+      shake = Math.max(0, shake - dt);
+    }
+
     _camTarget.copy(_pivot);
     camera.lookAt(_camTarget);
   }
@@ -158,13 +201,14 @@ export function createGame({
     if (!q || !titan.state.alive) return;
     const spots = titan.getWeakSpots();
     const tests = [
-      { kind: 'nape', spot: spots.nape, needAerial: true, ySlack: 2.5 },
+      { kind: 'nape', spot: spots.nape, needAerial: true, minHeight: 2.8, ySlack: 3.4 },
       { kind: 'leg', spot: spots.legL, needAerial: false, ySlack: 1.8 },
       { kind: 'leg', spot: spots.legR, needAerial: false, ySlack: 1.8 },
       { kind: 'body', spot: spots.body, needAerial: false, ySlack: 3.5 },
     ];
     for (const t of tests) {
       if (t.needAerial && !q.aerial) continue;
+      if (t.minHeight != null && q.playerY < t.minHeight) continue;
       const dx = q.x - t.spot.x;
       const dy = (q.y - t.spot.y) / t.ySlack;
       const dz = q.z - t.spot.z;
@@ -175,6 +219,8 @@ export function createGame({
         if (t.kind === 'leg') dmg *= 1.25;
         titan.applyHit(dmg, t.kind);
         player.markHit();
+        const label = t.kind === 'nape' ? 'Nape cut' : t.kind === 'leg' ? 'Leg cut' : 'Hit';
+        showBanner(label, 'good');
         break;
       }
     }
@@ -198,7 +244,13 @@ export function createGame({
         },
         scout.radius,
       );
-      if (result.damage > 0) player.takeDamage(result.damage);
+      bannerT = Math.max(0, bannerT - dt);
+      if (result.damage > 0 && player.takeDamage(result.damage)) {
+        shake = Math.max(shake, 0.35);
+        if (!result.warning) showBanner('Hit', 'hurt');
+      }
+      ui.root.classList.toggle('hurt', player.state.hurtT > 0);
+      syncBanner(result.warning);
 
       if (!player.state.alive) {
         ended = 'lose';
@@ -217,6 +269,8 @@ export function createGame({
       // Still allow look while overlay is up
       updateCamera(dt, input.lookDX, input.lookDY);
       titan.update(dt, scout.root.position, scout.radius);
+      ui.root.classList.remove('hurt');
+      if (ui.callout) ui.callout.hidden = true;
     }
 
     updateHud();

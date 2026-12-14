@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { resolveWorld } from './collisions.js';
 
 const MOVE_SPEED = 7.2;
-const JUMP_V = 7.8;
-const GRAVITY = 22;
+const JUMP_V = 16.5;
+const GRAVITY = 21;
 const DASH_SPEED = 18;
 const DASH_TIME = 0.22;
 const DASH_CD = 1.15;
@@ -42,16 +42,20 @@ export function createScout() {
   hood.position.set(0, 1.66, -0.02);
   root.add(hood);
 
+  const arms = [];
+  const legs = [];
   [-1, 1].forEach((s) => {
     const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.42, 4, 8), cloak);
     arm.position.set(s * 0.38, 1.1, 0);
     arm.rotation.z = s * 0.15;
     arm.castShadow = true;
     root.add(arm);
+    arms.push(arm);
     const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.48, 4, 8), leather);
     leg.position.set(s * 0.14, 0.42, 0);
     leg.castShadow = true;
     root.add(leg);
+    legs.push(leg);
   });
 
   const sword = new THREE.Group();
@@ -69,6 +73,10 @@ export function createScout() {
   return {
     root,
     sword,
+    torso,
+    arms,
+    legs,
+    flashMats: [cloak, skin, leather],
     radius: RADIUS,
     height: HEIGHT,
     eyeHeight: 1.45,
@@ -87,6 +95,8 @@ export function createPlayerController(scout, colliders, boundsRadius) {
     attackT: 0,
     attackCd: 0,
     invuln: 0,
+    hurtT: 0,
+    step: 0,
     attacking: false,
     aerialStrike: false,
     hitThisSwing: false,
@@ -111,6 +121,12 @@ export function createPlayerController(scout, colliders, boundsRadius) {
     state.dashCd = Math.max(0, state.dashCd - dt);
     state.attackCd = Math.max(0, state.attackCd - dt);
     state.invuln = Math.max(0, state.invuln - dt);
+    state.hurtT = Math.max(0, state.hurtT - dt);
+    const hurt = state.hurtT > 0;
+    for (const mat of scout.flashMats) {
+      mat.emissive.setHex(hurt ? 0xaa180e : 0x000000);
+      mat.emissiveIntensity = hurt ? 0.9 : 0;
+    }
 
     if (state.dashT > 0) {
       state.dashT -= dt;
@@ -172,10 +188,16 @@ export function createPlayerController(scout, colliders, boundsRadius) {
       state.hitThisSwing = false;
     }
 
-    // Soft bob when moving on ground
+    const moving = Math.hypot(input.moveX, input.moveZ) > 0.1 && state.dashT <= 0;
+    if (moving && state.grounded) state.step += dt * 9;
+    const swing = moving && state.grounded ? 1 : 0;
+    // +X swings a hanging limb toward -Z (back). Opposite arm and leg, like a walk.
+    scout.legs[0].rotation.x = Math.sin(state.step) * 0.55 * swing;
+    scout.legs[1].rotation.x = Math.sin(state.step + Math.PI) * 0.55 * swing;
+    scout.arms[0].rotation.x = Math.sin(state.step + Math.PI) * 0.45 * swing;
+    scout.arms[1].rotation.x = Math.sin(state.step) * 0.45 * swing;
     if (state.grounded && state.dashT <= 0) {
-      const moving = Math.hypot(input.moveX, input.moveZ) > 0.1;
-      scout.root.children[0].position.y = 1.05 + (moving ? Math.sin(performance.now() * 0.018) * 0.03 : 0);
+      scout.torso.position.y = 1.05 + (swing ? Math.sin(state.step * 2) * 0.03 : 0);
     }
   }
 
@@ -188,8 +210,8 @@ export function createPlayerController(scout, colliders, boundsRadius) {
   function animateSword(u) {
     const s = scout.sword;
     if (state.aerialStrike) {
-      s.rotation.set(-1.1 + u * 2.2, 0.2, 0.4);
-      s.position.set(0.2, 1.35 - u * 0.4, 0.35);
+      s.rotation.set(-1.5 + u * 2.5, 0.15, 0.35);
+      s.position.set(0.12, 1.85 - u * 0.35, 0.22);
     } else {
       s.rotation.set(0.2, 0.4 - u * 1.8, 0.9 - u * 1.4);
       s.position.set(0.35 + u * 0.25, 1.05, 0.15 + u * 0.45);
@@ -205,6 +227,7 @@ export function createPlayerController(scout, colliders, boundsRadius) {
     if (!state.alive || state.invuln > 0) return false;
     state.hp = Math.max(0, state.hp - amount);
     state.invuln = 0.7;
+    state.hurtT = 0.28;
     if (state.hp <= 0) state.alive = false;
     return true;
   }
@@ -213,15 +236,18 @@ export function createPlayerController(scout, colliders, boundsRadius) {
     if (!state.attacking || state.hitThisSwing) return null;
     const progress = 1 - state.attackT / ATTACK_TIME;
     if (progress < 0.15 || progress > 0.92) return null;
+    const high = scout.root.position.y > 2.4;
     const reach = state.aerialStrike ? 2.8 : 2.35;
     const fx = Math.sin(state.facing);
     const fz = Math.cos(state.facing);
+    const yLift = high ? 5.2 : state.aerialStrike ? 2.1 : 1.15;
     return {
       x: scout.root.position.x + fx * reach,
-      y: scout.root.position.y + (state.aerialStrike ? 3.2 : 1.15),
+      y: scout.root.position.y + yLift,
       z: scout.root.position.z + fz * reach,
-      radius: state.aerialStrike ? 1.35 : 1.15,
+      radius: high ? 1.45 : state.aerialStrike ? 1.3 : 1.15,
       aerial: state.aerialStrike,
+      playerY: scout.root.position.y,
       damage: state.aerialStrike ? 22 : 14,
     };
   }
@@ -240,11 +266,24 @@ export function createPlayerController(scout, colliders, boundsRadius) {
     state.attackT = 0;
     state.attackCd = 0;
     state.invuln = 0;
+    state.hurtT = 0;
+    state.step = 0;
     state.attacking = false;
     state.hitThisSwing = false;
     scout.root.position.set(6.5, 0, 8.5);
     faceTitanSpawn();
     resetSword();
+    scout.torso.position.y = 1.05;
+    scout.legs.forEach((leg) => {
+      leg.rotation.x = 0;
+    });
+    scout.arms.forEach((arm) => {
+      arm.rotation.x = 0;
+    });
+    for (const mat of scout.flashMats) {
+      mat.emissive.setHex(0x000000);
+      mat.emissiveIntensity = 0;
+    }
   }
 
   return {

@@ -43,6 +43,12 @@ export function resolveWorld(x, z, radius, colliders, boundsRadius) {
     px *= s;
     pz *= s;
   }
+  // The circle clamp can push a circle back into a solid. Resolve once more.
+  for (let i = 0; i < colliders.length; i++) {
+    const r = resolveCircleAabb(px, pz, radius, colliders[i]);
+    px = r.x;
+    pz = r.z;
+  }
   return { x: px, z: pz };
 }
 

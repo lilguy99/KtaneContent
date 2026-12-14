@@ -35,6 +35,9 @@ export function createAnimator(joints, bind) {
   let current = 'idle';
   let time = 0;
   let finished = false;
+  let posed = false;
+  let fromPose = null;
+  let blend = 1;
 
   const api = {
     list: CLIPS,
@@ -46,10 +49,14 @@ export function createAnimator(joints, bind) {
     },
     play(id) {
       if (!CLIPS.find((c) => c.id === id)) return;
+      if (posed) {
+        fromPose = capturePose(joints);
+        blend = 0;
+      }
       current = id;
       time = 0;
       finished = false;
-      resetToBind(joints, bind);
+      if (!posed) resetToBind(joints, bind);
     },
     update(dt) {
       const clip = CLIPS.find((c) => c.id === current) || CLIPS[0];
@@ -58,8 +65,14 @@ export function createAnimator(joints, bind) {
         time = clip.duration;
         finished = true;
       }
+      resetToBind(joints, bind);
       const drivers = DRIVERS[current] || DRIVERS.idle;
       drivers(joints, bind, time, clip);
+      if (blend < 1 && fromPose) {
+        blend = Math.min(1, blend + dt / 0.18);
+        blendPose(joints, fromPose, smoothstep(blend));
+      }
+      posed = true;
     },
   };
 
@@ -86,6 +99,92 @@ function pulse(t, start, end) {
 
 function applyBindRot(obj, b, ox = 0, oy = 0, oz = 0) {
   obj.rotation.set(b.rx + ox, b.ry + oy, b.rz + oz);
+}
+
+function poseTargets(joints) {
+  const list = [
+    ['root', joints.root],
+    ['hips', joints.hips],
+    ['torso', joints.torso],
+    ['neck', joints.neck],
+    ['head', joints.head],
+  ];
+  for (const side of ['L', 'R']) {
+    for (const key of ['shoulder', 'upper', 'forearm', 'hand', 'thigh', 'shin', 'foot']) {
+      list.push([`${side}.${key}`, joints[side][key]]);
+    }
+  }
+  if (joints.hair) {
+    list.push(
+      ['hair', joints.hair.root],
+      ['hairL', joints.hair.left],
+      ['hairR', joints.hair.right],
+      ['hairT', joints.hair.tail],
+    );
+  }
+  if (joints.chest) list.push(['chest', joints.chest]);
+  if (joints.belly) list.push(['belly', joints.belly]);
+  return list;
+}
+
+function capturePose(joints) {
+  const pose = {};
+  for (const [key, obj] of poseTargets(joints)) {
+    pose[key] = {
+      px: obj.position.x,
+      py: obj.position.y,
+      pz: obj.position.z,
+      rx: obj.rotation.x,
+      ry: obj.rotation.y,
+      rz: obj.rotation.z,
+      sx: obj.scale.x,
+      sy: obj.scale.y,
+      sz: obj.scale.z,
+    };
+  }
+  return pose;
+}
+
+function blendPose(joints, from, alpha) {
+  for (const [key, obj] of poseTargets(joints)) {
+    const a = from[key];
+    if (!a) continue;
+    if (key === 'root') {
+      // Keep gameplay position and yaw. Blend only the animated lean/roll.
+      obj.rotation.x = a.rx + (obj.rotation.x - a.rx) * alpha;
+      obj.rotation.z = a.rz + (obj.rotation.z - a.rz) * alpha;
+      continue;
+    }
+    obj.position.set(
+      a.px + (obj.position.x - a.px) * alpha,
+      a.py + (obj.position.y - a.py) * alpha,
+      a.pz + (obj.position.z - a.pz) * alpha,
+    );
+    obj.rotation.set(
+      a.rx + (obj.rotation.x - a.rx) * alpha,
+      a.ry + (obj.rotation.y - a.ry) * alpha,
+      a.rz + (obj.rotation.z - a.rz) * alpha,
+    );
+    obj.scale.set(
+      a.sx + (obj.scale.x - a.sx) * alpha,
+      a.sy + (obj.scale.y - a.sy) * alpha,
+      a.sz + (obj.scale.z - a.sz) * alpha,
+    );
+  }
+}
+
+/**
+ * Humanoid arm pose added on top of the bind.
+ * +pitch swings the arm forward (+Z). +raise lifts it out and up.
+ * +flex bends the elbow forward. Signs are mirrored per shoulder so the
+ * arms cannot cross the chest or hyperextend backward on a forward swing.
+ */
+function poseArm(joints, bind, side, { pitch = 0, raise = 0, yaw = 0, flex = 0, upperPitch = 0, handFlex = 0 } = {}) {
+  const out = side === 'L' ? 1 : -1;
+  applyBindRot(joints[side].shoulder, bind[side].shoulder, -pitch, yaw * out, -raise * out);
+  if (upperPitch) applyBindRot(joints[side].upper, bind[side].upper, -upperPitch, 0, 0);
+  if (flex) applyBindRot(joints[side].forearm, bind[side].forearm, -flex, 0, 0);
+  if (handFlex) applyBindRot(joints[side].hand, bind[side].hand, handFlex, 0, 0);
 }
 
 function breath(joints, t, amp = 1) {
@@ -124,8 +223,8 @@ const DRIVERS = {
     breath(joints, t, 1);
     applyBindRot(joints.head, bind.head, Math.sin(t * 0.55) * 0.03, Math.sin(t * 0.35) * 0.05, 0);
     applyBindRot(joints.torso, bind.torso, Math.sin(t * 0.4) * 0.02, Math.sin(t * 0.22) * 0.03, 0);
-    applyBindRot(joints.L.shoulder, bind.L.shoulder, Math.sin(t * 0.6) * 0.04, 0, Math.sin(t * 0.5) * 0.03);
-    applyBindRot(joints.R.shoulder, bind.R.shoulder, Math.sin(t * 0.6 + 1.2) * 0.045, 0, Math.sin(t * 0.5 + 0.8) * -0.03);
+    poseArm(joints, bind, 'L', { pitch: Math.sin(t * 0.6) * 0.04, raise: Math.sin(t * 0.5) * 0.02 });
+    poseArm(joints, bind, 'R', { pitch: Math.sin(t * 0.6 + 1.2) * 0.045, raise: Math.sin(t * 0.5 + 0.8) * 0.02 });
     joints.hips.position.y = bind.hips.py + Math.sin(t * 1.15) * 0.05;
   },
 
@@ -146,13 +245,12 @@ const DRIVERS = {
     applyBindRot(joints.L.foot, bind.L.foot, swing * -0.25, 0, 0);
     applyBindRot(joints.R.foot, bind.R.foot, swingOpp * -0.25, 0, 0);
 
-    applyBindRot(joints.L.shoulder, bind.L.shoulder, swingOpp * 0.45, 0, 0.12);
-    applyBindRot(joints.R.shoulder, bind.R.shoulder, swing * 0.45, 0, -0.12);
-    applyBindRot(joints.L.forearm, bind.L.forearm, 0.25 + Math.max(0, swingOpp) * 0.2, 0, 0);
-    applyBindRot(joints.R.forearm, bind.R.forearm, 0.25 + Math.max(0, swing) * 0.2, 0, 0);
+    // swing > 0: left leg is back, so the left arm swings forward (opposite pair).
+    poseArm(joints, bind, 'L', { pitch: swing * 0.72, flex: 0.2 + Math.max(0, swing) * 0.18 });
+    poseArm(joints, bind, 'R', { pitch: -swing * 0.72, flex: 0.2 + Math.max(0, -swing) * 0.18 });
 
     applyBindRot(joints.head, bind.head, 0.05, Math.sin(w * 0.5) * 0.04, 0);
-    joints.root.position.z = bind.root.pz + Math.sin(w) * 0.05;
+    joints.hips.position.z = bind.hips.pz + Math.sin(w) * 0.05;
   },
 
   run(joints, bind, t) {
@@ -170,14 +268,12 @@ const DRIVERS = {
     applyBindRot(joints.L.shin, bind.L.shin, Math.max(0, -swing) * 1.1, 0, 0);
     applyBindRot(joints.R.shin, bind.R.shin, Math.max(0, -swingOpp) * 1.1, 0, 0);
 
-    applyBindRot(joints.L.shoulder, bind.L.shoulder, swingOpp * 0.75 + 0.2, 0, 0.15);
-    applyBindRot(joints.R.shoulder, bind.R.shoulder, swing * 0.75 + 0.2, 0, -0.15);
-    applyBindRot(joints.L.forearm, bind.L.forearm, 0.55, 0, 0);
-    applyBindRot(joints.R.forearm, bind.R.forearm, 0.55, 0, 0);
+    poseArm(joints, bind, 'L', { pitch: swing * 0.95 + 0.16, flex: 0.5 });
+    poseArm(joints, bind, 'R', { pitch: -swing * 0.95 + 0.16, flex: 0.5 });
 
     applyBindRot(joints.head, bind.head, -0.08, Math.sin(w * 0.5) * 0.06, 0);
     applyBindRot(joints.neck, bind.neck, -0.1, 0, 0);
-    joints.root.position.z = bind.root.pz + Math.sin(w) * 0.12;
+    joints.hips.position.z = bind.hips.pz + Math.sin(w) * 0.08;
   },
 
   roar(joints, bind, t, clip) {
@@ -190,10 +286,8 @@ const DRIVERS = {
     applyBindRot(joints.neck, bind.neck, -0.3 * wind, 0, 0);
     applyBindRot(joints.torso, bind.torso, -0.15 * wind, 0, 0);
 
-    applyBindRot(joints.L.shoulder, bind.L.shoulder, -0.65 * wind, 0, 0.7 * wind);
-    applyBindRot(joints.R.shoulder, bind.R.shoulder, -0.65 * wind, 0, -0.7 * wind);
-    applyBindRot(joints.L.forearm, bind.L.forearm, 0.3 * wind, 0, 0);
-    applyBindRot(joints.R.forearm, bind.R.forearm, 0.3 * wind, 0, 0);
+    poseArm(joints, bind, 'L', { pitch: 0.35 * wind, raise: 2.05 * wind, flex: 0.28 * wind });
+    poseArm(joints, bind, 'R', { pitch: 0.35 * wind, raise: 2.05 * wind, flex: 0.28 * wind });
 
     joints.hips.position.y = bind.hips.py + hold * 0.22;
     applyBindRot(joints.L.thigh, bind.L.thigh, -0.15 * wind, 0, 0.08);
@@ -210,15 +304,18 @@ const DRIVERS = {
     const pull = pulse(t, 1.2, 2.0);
     breath(joints, t, 0.8);
 
-    applyBindRot(joints.torso, bind.torso, 0.15 * reach, 0.2 * reach, 0);
-    applyBindRot(joints.head, bind.head, 0.1 * reach, 0.25 * reach, 0);
+    applyBindRot(joints.torso, bind.torso, 0.24 * reach - 0.1 * pull, 0.28 * reach, 0);
+    applyBindRot(joints.head, bind.head, 0.08 * reach, 0.32 * reach, 0);
 
-    applyBindRot(joints.R.shoulder, bind.R.shoulder, -1.1 * reach + pull * 0.3, -0.35 * reach, -0.2);
-    applyBindRot(joints.R.upper, bind.R.upper, -0.2 * reach, 0, 0);
-    applyBindRot(joints.R.forearm, bind.R.forearm, 0.85 * reach - pull * 0.4, 0, 0);
-    applyBindRot(joints.R.hand, bind.R.hand, 0.2, 0, 0);
-
-    applyBindRot(joints.L.shoulder, bind.L.shoulder, 0.2, 0, 0.25);
+    poseArm(joints, bind, 'R', {
+      pitch: 1.28 * reach - 0.55 * pull,
+      raise: -0.08 * reach,
+      yaw: 0.12 * reach,
+      flex: 0.12 * reach + 0.65 * pull,
+      upperPitch: 0.22 * reach,
+      handFlex: 0.35 * reach + 0.25 * pull,
+    });
+    poseArm(joints, bind, 'L', { pitch: -0.28 * reach, raise: 0.12, flex: 0.18 });
     applyBindRot(joints.L.thigh, bind.L.thigh, 0.1 * reach, 0, 0);
     applyBindRot(joints.R.thigh, bind.R.thigh, -0.15 * reach, 0, 0);
   },
@@ -229,14 +326,17 @@ const DRIVERS = {
     const recover = smoothstep((t - 1.1) / 0.7);
     breath(joints, t, 0.6);
 
-    applyBindRot(joints.R.shoulder, bind.R.shoulder,
-      -1.4 * wind + 1.2 * strike - 0.2 * recover,
-      -0.3 * wind,
-      -0.15);
-    applyBindRot(joints.R.forearm, bind.R.forearm, 0.2 * wind + 0.9 * strike, 0, 0);
-    applyBindRot(joints.L.shoulder, bind.L.shoulder, 0.3 * strike, 0, 0.35);
+    // Wind the fist back and up, then swing it forward and down.
+    poseArm(joints, bind, 'R', {
+      pitch: -1.45 * wind + 1.55 * strike - 0.1 * recover,
+      raise: 0.62 * wind,
+      yaw: 0.05 * wind,
+      flex: 0.06 * wind + 0.08 * strike,
+    });
+    poseArm(joints, bind, 'L', { pitch: 0.2 * strike, raise: 0.28 * strike, flex: 0.15 });
 
-    applyBindRot(joints.torso, bind.torso, -0.25 * wind + 0.45 * strike, 0.15 * strike, 0);
+    // +torso X leans the chest forward. Wind up back, strike down through the front.
+    applyBindRot(joints.torso, bind.torso, -0.34 * wind + 0.5 * strike, -0.2 * wind + 0.26 * strike, 0);
     applyBindRot(joints.head, bind.head, 0.2 * strike, 0.1 * strike, 0);
 
     joints.hips.position.y = bind.hips.py - strike * 0.45;
@@ -256,9 +356,9 @@ const DRIVERS = {
 
     applyBindRot(joints.L.thigh, bind.L.thigh, 0.15 * slam, 0, 0.08);
     joints.hips.position.y = bind.hips.py + lift * 0.45 - slam * 0.7 + settle * 0.08;
-    applyBindRot(joints.torso, bind.torso, 0.15 * slam, 0, -0.08 * slam);
-    applyBindRot(joints.L.shoulder, bind.L.shoulder, 0.2 * slam, 0, 0.2);
-    applyBindRot(joints.R.shoulder, bind.R.shoulder, -0.3 * lift + 0.4 * slam, 0, -0.25);
+    applyBindRot(joints.torso, bind.torso, 0.16 * slam, 0, -0.06 * slam);
+    poseArm(joints, bind, 'L', { pitch: 0.12 * slam, raise: 0.42 * lift + 0.1 * slam, flex: 0.12 });
+    poseArm(joints, bind, 'R', { pitch: 0.18 * lift + 0.22 * slam, raise: 0.48 * lift, flex: 0.16 * lift });
     applyBindRot(joints.head, bind.head, 0.15 * slam, 0, 0);
   },
 
@@ -269,8 +369,8 @@ const DRIVERS = {
     applyBindRot(joints.head, bind.head, pitch, yaw, Math.sin(t * 0.4) * 0.05);
     applyBindRot(joints.neck, bind.neck, pitch * 0.4, yaw * 0.45, 0);
     applyBindRot(joints.torso, bind.torso, 0, yaw * 0.2, 0);
-    applyBindRot(joints.L.shoulder, bind.L.shoulder, Math.sin(t * 0.5) * 0.05, 0, 0.15);
-    applyBindRot(joints.R.shoulder, bind.R.shoulder, Math.sin(t * 0.5 + 1) * 0.05, 0, -0.15);
+    poseArm(joints, bind, 'L', { pitch: Math.sin(t * 0.5) * 0.05, raise: 0.03 });
+    poseArm(joints, bind, 'R', { pitch: Math.sin(t * 0.5 + 1) * 0.05, raise: 0.03 });
   },
 
   stagger(joints, bind, t, clip) {
@@ -283,10 +383,8 @@ const DRIVERS = {
     applyBindRot(joints.head, bind.head, 0.3 * hit, -0.35 * hit + Math.sin(t * 12) * 0.08 * wobble, 0.1 * wobble);
     applyBindRot(joints.neck, bind.neck, 0.2 * hit, -0.15 * hit, 0);
 
-    applyBindRot(joints.L.shoulder, bind.L.shoulder, 0.5 * hit, 0, 0.4 * hit);
-    applyBindRot(joints.R.shoulder, bind.R.shoulder, 0.5 * hit, 0, -0.4 * hit);
-    applyBindRot(joints.L.forearm, bind.L.forearm, 0.6 * hit, 0, 0);
-    applyBindRot(joints.R.forearm, bind.R.forearm, 0.6 * hit, 0, 0);
+    poseArm(joints, bind, 'L', { pitch: -0.42 * hit, raise: 0.85 * hit, flex: 0.55 * hit });
+    poseArm(joints, bind, 'R', { pitch: -0.42 * hit, raise: 0.85 * hit, flex: 0.55 * hit });
 
     joints.hips.position.y = bind.hips.py - hit * 0.4 + Math.sin(t * 10) * 0.05 * wobble;
     joints.hips.position.x = bind.hips.px - hit * 0.45 * (1 - recover);
@@ -304,10 +402,8 @@ const DRIVERS = {
     applyBindRot(joints.head, bind.head, 0.6 * fall, 0.4 * fall, 0.2 * crumple);
     applyBindRot(joints.neck, bind.neck, 0.4 * fall, 0.2 * fall, 0);
 
-    applyBindRot(joints.L.shoulder, bind.L.shoulder, 0.8 * crumple, 0, 0.7 * crumple);
-    applyBindRot(joints.R.shoulder, bind.R.shoulder, 0.5 * crumple, 0, -0.5 * crumple);
-    applyBindRot(joints.L.forearm, bind.L.forearm, 0.4 * crumple, 0, 0);
-    applyBindRot(joints.R.forearm, bind.R.forearm, 0.9 * crumple, 0, 0);
+    poseArm(joints, bind, 'L', { pitch: 0.15 * crumple, raise: 0.95 * crumple, flex: 0.7 * crumple });
+    poseArm(joints, bind, 'R', { pitch: -0.1 * crumple, raise: 0.75 * crumple, flex: 0.85 * crumple });
 
     applyBindRot(joints.L.thigh, bind.L.thigh, 0.5 * fall, 0, 0.35 * fall);
     applyBindRot(joints.R.thigh, bind.R.thigh, 0.2 * fall, 0, -0.2 * fall);
