@@ -26,29 +26,48 @@ export function resolveCircleAabb(x, z, radius, box) {
   return { x: x + dx * push, z: z + dz * push, hit: true };
 }
 
-export function resolveWorld(x, z, radius, colliders, boundsRadius) {
+export function resolveCircleCircle(x, z, radius, cx, cz, cr) {
+  let dx = x - cx;
+  let dz = z - cz;
+  let dist = Math.hypot(dx, dz);
+  const min = radius + cr;
+  if (dist >= min) return { x, z, hit: false };
+  if (dist < 1e-6) {
+    dx = 1;
+    dz = 0;
+    dist = 1;
+  }
+  const push = (min - dist) / dist;
+  return { x: x + dx * push, z: z + dz * push, hit: true };
+}
+
+export function resolveWorld(x, z, radius, colliders, boundsRadius, circles = []) {
   let px = x;
   let pz = z;
-  // Multi-pass so sliding along corners / stacked AABBs doesn't leave the circle inside
-  for (let pass = 0; pass < 3; pass++) {
+  const solve = () => {
     for (let i = 0; i < colliders.length; i++) {
       const r = resolveCircleAabb(px, pz, radius, colliders[i]);
       px = r.x;
       pz = r.z;
     }
-  }
+    for (let i = 0; i < circles.length; i++) {
+      const c = circles[i];
+      if (!c) continue;
+      const r = resolveCircleCircle(px, pz, radius, c.x, c.z, c.r);
+      px = r.x;
+      pz = r.z;
+    }
+  };
+  // Multi-pass so sliding along corners / stacked solids doesn't leave the circle inside
+  for (let pass = 0; pass < 4; pass++) solve();
   const len = Math.hypot(px, pz);
   if (len > boundsRadius - radius) {
-    const s = (boundsRadius - radius) / len;
+    const s = (boundsRadius - radius) / (len || 1);
     px *= s;
     pz *= s;
   }
   // The circle clamp can push a circle back into a solid. Resolve once more.
-  for (let i = 0; i < colliders.length; i++) {
-    const r = resolveCircleAabb(px, pz, radius, colliders[i]);
-    px = r.x;
-    pz = r.z;
-  }
+  solve();
   return { x: px, z: pz };
 }
 

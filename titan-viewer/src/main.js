@@ -25,35 +25,35 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x12141a);
-scene.fog = new THREE.FogExp2(0x12141a, 0.009);
+scene.fog = new THREE.FogExp2(0x12141a, 0.0027);
 
-const camera = new THREE.PerspectiveCamera(78, window.innerWidth / window.innerHeight, 0.1, 220);
+const camera = new THREE.PerspectiveCamera(78, window.innerWidth / window.innerHeight, 0.12, 520);
 camera.position.set(24, 16, 38);
 
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
-controls.minDistance = 10;
-controls.maxDistance = 90;
+controls.minDistance = 8;
+controls.maxDistance = 260;
 controls.target.set(0, 9.5, 0);
 controls.maxPolarAngle = Math.PI * 0.82;
 controls.minPolarAngle = 0.2;
 controls.enabled = false;
 controls.update();
 
-const ambient = new THREE.AmbientLight(0x3a3644, 0.85);
+const ambient = new THREE.AmbientLight(0x4a4552, 1.15);
 scene.add(ambient);
 
 const key = new THREE.DirectionalLight(0xffe4d4, 2.15);
 key.position.set(12, 28, 16);
 key.castShadow = true;
-key.shadow.mapSize.set(2048, 2048);
 key.shadow.camera.near = 2;
-key.shadow.camera.far = 150;
-key.shadow.camera.left = -56;
-key.shadow.camera.right = 56;
-key.shadow.camera.top = 56;
-key.shadow.camera.bottom = -28;
+key.shadow.camera.far = 280;
+key.shadow.camera.left = -110;
+key.shadow.camera.right = 110;
+key.shadow.camera.top = 110;
+key.shadow.camera.bottom = -40;
+key.shadow.mapSize.set(4096, 4096);
 key.shadow.bias = -0.0004;
 scene.add(key);
 
@@ -61,16 +61,16 @@ const rim = new THREE.DirectionalLight(0x7a9ccc, 1.2);
 rim.position.set(-9, 5, -7);
 scene.add(rim);
 
-const wallWash = new THREE.DirectionalLight(0xc8b8a8, 1.35);
-wallWash.position.set(4, 14, -22);
+const wallWash = new THREE.DirectionalLight(0xd2c4b4, 1.6);
+wallWash.position.set(0, 28, -30);
 scene.add(wallWash);
 
 const backFill = new THREE.DirectionalLight(0x4a4050, 0.65);
 backFill.position.set(2, 6, -8);
 scene.add(backFill);
 
-const fill = new THREE.PointLight(0xd47858, 28, 48, 2);
-fill.position.set(-6, 10, 12);
+const fill = new THREE.PointLight(0xd47858, 36, 90, 2);
+fill.position.set(0, 14, 18);
 scene.add(fill);
 
 const faceLight = new THREE.SpotLight(0xffd8c0, 42, 32, 0.32, 0.45, 1.4);
@@ -125,9 +125,9 @@ const ashCount = 120;
 const ashGeo = new THREE.BufferGeometry();
 const ashPos = new Float32Array(ashCount * 3);
 for (let i = 0; i < ashCount; i++) {
-  ashPos[i * 3] = (Math.random() - 0.5) * 52;
-  ashPos[i * 3 + 1] = Math.random() * 16;
-  ashPos[i * 3 + 2] = (Math.random() - 0.5) * 52;
+  ashPos[i * 3] = (Math.random() - 0.5) * 180;
+  ashPos[i * 3 + 1] = Math.random() * 24;
+  ashPos[i * 3 + 2] = (Math.random() - 0.5) * 180;
 }
 ashGeo.setAttribute('position', new THREE.BufferAttribute(ashPos, 3));
 const ash = new THREE.Points(
@@ -151,6 +151,8 @@ const game = createGame({
   colliders: map.colliders,
   occluders: map.occluders,
   boundsRadius: map.bounds.radius,
+  spawns: map.spawns,
+  streets: map.streets,
   ui: {
     root: appEl,
     modeBtn: document.getElementById('mode-toggle'),
@@ -173,8 +175,8 @@ const game = createGame({
         setActive('idle');
         camera.fov = 32;
         camera.updateProjectionMatrix();
-        camera.position.set(24, 16, 38);
-        controls.target.set(0, 9.5, 0);
+        camera.position.set(55, 42, 92);
+        controls.target.set(0, 8, 0);
         controls.update();
       }
     },
@@ -213,7 +215,7 @@ function animate() {
   const pos = ash.geometry.attributes.position.array;
   for (let i = 0; i < ashCount; i++) {
     pos[i * 3 + 1] += 0.004 + (i % 5) * 0.0004;
-    if (pos[i * 3 + 1] > 16) pos[i * 3 + 1] = 0;
+    if (pos[i * 3 + 1] > 26) pos[i * 3 + 1] = 0;
   }
   ash.geometry.attributes.position.needsUpdate = true;
 

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { resolveWorld } from './collisions.js';
 
-const MOVE_SPEED = 7.2;
-const JUMP_V = 16.5;
-const GRAVITY = 21;
+const MOVE_SPEED = 7.4;
+const JUMP_V = 25.4;
+const GRAVITY = 22;
 const DASH_SPEED = 18;
 const DASH_TIME = 0.22;
 const DASH_CD = 1.15;
@@ -83,7 +83,7 @@ export function createScout() {
   };
 }
 
-export function createPlayerController(scout, colliders, boundsRadius) {
+export function createPlayerController(scout, colliders, boundsRadius, spawn = { x: 0, z: 22 }, titanSpawn = { x: 0, z: -12 }) {
   const state = {
     hp: PLAYER_HP,
     maxHp: PLAYER_HP,
@@ -104,15 +104,16 @@ export function createPlayerController(scout, colliders, boundsRadius) {
     yaw: 0,
   };
 
+  const circles = [];
+
   function faceTitanSpawn() {
-    // Spawn looking toward titan start (-2, -2)
-    const dx = -2 - 6.5;
-    const dz = -2 - 8.5;
+    const dx = titanSpawn.x - spawn.x;
+    const dz = titanSpawn.z - spawn.z;
     state.facing = Math.atan2(dx, dz);
     scout.root.rotation.y = state.facing;
   }
 
-  scout.root.position.set(6.5, 0, 8.5);
+  scout.root.position.set(spawn.x, 0, spawn.z);
   faceTitanSpawn();
 
   function update(dt, input, camYaw) {
@@ -165,7 +166,7 @@ export function createPlayerController(scout, colliders, boundsRadius) {
 
     state.velY -= GRAVITY * dt;
     scout.root.position.y += state.velY * dt;
-    if (scout.root.position.y <= 0) {
+    if (!Number.isFinite(scout.root.position.y) || scout.root.position.y <= 0) {
       scout.root.position.y = 0;
       state.velY = 0;
       state.grounded = true;
@@ -202,7 +203,7 @@ export function createPlayerController(scout, colliders, boundsRadius) {
   }
 
   function moveXZ(x, z) {
-    const r = resolveWorld(x, z, scout.radius, colliders, boundsRadius);
+    const r = resolveWorld(x, z, scout.radius, colliders, boundsRadius, circles);
     scout.root.position.x = r.x;
     scout.root.position.z = r.z;
   }
@@ -210,8 +211,8 @@ export function createPlayerController(scout, colliders, boundsRadius) {
   function animateSword(u) {
     const s = scout.sword;
     if (state.aerialStrike) {
-      s.rotation.set(-1.5 + u * 2.5, 0.15, 0.35);
-      s.position.set(0.12, 1.85 - u * 0.35, 0.22);
+      s.rotation.set(-1.7 + u * 2.4, 0.1, 0.25);
+      s.position.set(0.08, 2.45 - u * 0.25, 0.28);
     } else {
       s.rotation.set(0.2, 0.4 - u * 1.8, 0.9 - u * 1.4);
       s.position.set(0.35 + u * 0.25, 1.05, 0.15 + u * 0.45);
@@ -236,11 +237,11 @@ export function createPlayerController(scout, colliders, boundsRadius) {
     if (!state.attacking || state.hitThisSwing) return null;
     const progress = 1 - state.attackT / ATTACK_TIME;
     if (progress < 0.15 || progress > 0.92) return null;
-    const high = scout.root.position.y > 2.4;
-    const reach = state.aerialStrike ? 2.8 : 2.35;
+    const high = scout.root.position.y > 8.5;
+    const reach = state.aerialStrike ? 2.6 : 2.2;
     const fx = Math.sin(state.facing);
     const fz = Math.cos(state.facing);
-    const yLift = high ? 5.2 : state.aerialStrike ? 2.1 : 1.15;
+    const yLift = high ? 2.45 : state.aerialStrike ? 1.7 : 1.15;
     return {
       x: scout.root.position.x + fx * reach,
       y: scout.root.position.y + yLift,
@@ -270,7 +271,7 @@ export function createPlayerController(scout, colliders, boundsRadius) {
     state.step = 0;
     state.attacking = false;
     state.hitThisSwing = false;
-    scout.root.position.set(6.5, 0, 8.5);
+    scout.root.position.set(spawn.x, 0, spawn.z);
     faceTitanSpawn();
     resetSword();
     scout.torso.position.y = 1.05;
@@ -294,6 +295,10 @@ export function createPlayerController(scout, colliders, boundsRadius) {
     getStrikeQuery,
     markHit,
     reset,
+    setCircles(next) {
+      circles.length = 0;
+      if (next) circles.push(...next);
+    },
     get dashReady() {
       return state.dashCd <= 0;
     },

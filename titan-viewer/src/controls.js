@@ -114,12 +114,12 @@ export function createControls({
 
   function startStick(e) {
     prevent(e);
-    const t = e.changedTouches ? e.changedTouches[0] : e;
     stickActive = true;
-    stickId = t.identifier ?? t.pointerId;
+    stickId = e.pointerId;
     const rect = stickEl.getBoundingClientRect();
     stickOrigin = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-    moveStick(t.clientX, t.clientY);
+    moveStick(e.clientX, e.clientY);
+    stickEl.setPointerCapture?.(e.pointerId);
   }
 
   function endStick(id) {
@@ -132,9 +132,9 @@ export function createControls({
 
   function startLook(e) {
     prevent(e);
-    const t = e.changedTouches ? e.changedTouches[0] : e;
-    lookId = t.identifier ?? t.pointerId;
-    lookLast = { x: t.clientX, y: t.clientY };
+    lookId = e.pointerId;
+    lookLast = { x: e.clientX, y: e.clientY };
+    lookZoneEl.setPointerCapture?.(e.pointerId);
   }
 
   function endLook(id) {
@@ -142,54 +142,42 @@ export function createControls({
     lookId = null;
   }
 
-  stickEl.addEventListener('touchstart', startStick, { passive: false });
-  stickEl.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'touch') startStick(e);
+  stickEl.addEventListener('pointerdown', startStick);
+  stickEl.addEventListener('pointermove', (e) => {
+    if (stickActive && e.pointerId === stickId) {
+      prevent(e);
+      moveStick(e.clientX, e.clientY);
+    }
   });
-  lookZoneEl.addEventListener('touchstart', startLook, { passive: false });
+  stickEl.addEventListener('pointerup', (e) => endStick(e.pointerId));
+  stickEl.addEventListener('pointercancel', (e) => endStick(e.pointerId));
 
-  window.addEventListener(
-    'touchmove',
-    (e) => {
-      for (const t of e.changedTouches) {
-        if (t.identifier === stickId) {
-          prevent(e);
-          moveStick(t.clientX, t.clientY);
-        } else if (t.identifier === lookId) {
-          prevent(e);
-          lookAccum.x += t.clientX - lookLast.x;
-          lookAccum.y += t.clientY - lookLast.y;
-          lookLast = { x: t.clientX, y: t.clientY };
-        }
-      }
-    },
-    { passive: false },
-  );
-  window.addEventListener('touchend', (e) => {
-    for (const t of e.changedTouches) {
-      endStick(t.identifier);
-      endLook(t.identifier);
-    }
+  lookZoneEl.addEventListener('pointerdown', startLook);
+  lookZoneEl.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== lookId) return;
+    prevent(e);
+    lookAccum.x += e.clientX - lookLast.x;
+    lookAccum.y += e.clientY - lookLast.y;
+    lookLast = { x: e.clientX, y: e.clientY };
   });
-  window.addEventListener('touchcancel', (e) => {
-    for (const t of e.changedTouches) {
-      endStick(t.identifier);
-      endLook(t.identifier);
-    }
-  });
+  lookZoneEl.addEventListener('pointerup', (e) => endLook(e.pointerId));
+  lookZoneEl.addEventListener('pointercancel', (e) => endLook(e.pointerId));
 
   function bindBtn(el, key) {
     const down = (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       prevent(e);
       edges[key] = true;
       el.classList.add('active');
+      el.setPointerCapture?.(e.pointerId);
     };
-    const up = () => el.classList.remove('active');
-    el.addEventListener('touchstart', down, { passive: false });
-    el.addEventListener('touchend', up);
-    el.addEventListener('mousedown', down);
-    el.addEventListener('mouseup', up);
-    el.addEventListener('mouseleave', up);
+    const up = (e) => {
+      el.classList.remove('active');
+      if (e?.pointerId != null) endLook(e.pointerId);
+    };
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
   }
   bindBtn(btnJump, 'jump');
   bindBtn(btnDash, 'dash');

@@ -1,14 +1,15 @@
 import { resetToBind } from './titan.js';
+import { ATTACKS, attackLength } from './attackTiming.js';
 
 /** Clip catalog shown in the UI */
 export const CLIPS = [
   { id: 'idle', name: 'Idle', loop: true },
   { id: 'walk', name: 'Walk', loop: true },
   { id: 'run', name: 'Run / Charge', loop: true },
-  { id: 'roar', name: 'Roar', loop: false, duration: 1.7 },
-  { id: 'grab', name: 'Grab / Reach', loop: false, duration: 1.9 },
-  { id: 'smash', name: 'Smash', loop: false, duration: 1.5 },
-  { id: 'stomp', name: 'Stomp', loop: false, duration: 1.35 },
+  { id: 'roar', name: 'Roar', loop: false, duration: attackLength(ATTACKS.roar) },
+  { id: 'grab', name: 'Grab / Reach', loop: false, duration: attackLength(ATTACKS.grab) },
+  { id: 'smash', name: 'Smash', loop: false, duration: attackLength(ATTACKS.smash) },
+  { id: 'stomp', name: 'Stomp', loop: false, duration: attackLength(ATTACKS.stomp) },
   { id: 'look', name: 'Look Around', loop: true },
   { id: 'stagger', name: 'Hit / Stagger', loop: false, duration: 1.25 },
   { id: 'death', name: 'Death', loop: false, duration: 2.4 },
@@ -245,9 +246,10 @@ const DRIVERS = {
     applyBindRot(joints.L.foot, bind.L.foot, swing * -0.25, 0, 0);
     applyBindRot(joints.R.foot, bind.R.foot, swingOpp * -0.25, 0, 0);
 
-    // swing > 0: left leg is back, so the left arm swings forward (opposite pair).
-    poseArm(joints, bind, 'L', { pitch: swing * 0.72, flex: 0.2 + Math.max(0, swing) * 0.18 });
-    poseArm(joints, bind, 'R', { pitch: -swing * 0.72, flex: 0.2 + Math.max(0, -swing) * 0.18 });
+    // +pitch swings the arm toward +Z. swing > 0 puts the left foot back (-Z),
+    // so the left arm pitches forward and the right arm pitches back.
+    poseArm(joints, bind, 'L', { pitch: swing * 0.95, raise: 0.1, flex: 0.22 + Math.max(0, swing) * 0.2 });
+    poseArm(joints, bind, 'R', { pitch: -swing * 0.95, raise: 0.1, flex: 0.22 + Math.max(0, -swing) * 0.2 });
 
     applyBindRot(joints.head, bind.head, 0.05, Math.sin(w * 0.5) * 0.04, 0);
     joints.hips.position.z = bind.hips.pz + Math.sin(w) * 0.05;
@@ -268,8 +270,8 @@ const DRIVERS = {
     applyBindRot(joints.L.shin, bind.L.shin, Math.max(0, -swing) * 1.1, 0, 0);
     applyBindRot(joints.R.shin, bind.R.shin, Math.max(0, -swingOpp) * 1.1, 0, 0);
 
-    poseArm(joints, bind, 'L', { pitch: swing * 0.95 + 0.16, flex: 0.5 });
-    poseArm(joints, bind, 'R', { pitch: -swing * 0.95 + 0.16, flex: 0.5 });
+    poseArm(joints, bind, 'L', { pitch: swing * 1.05 + 0.12, raise: 0.12, flex: 0.48 });
+    poseArm(joints, bind, 'R', { pitch: -swing * 1.05 + 0.12, raise: 0.12, flex: 0.48 });
 
     applyBindRot(joints.head, bind.head, -0.08, Math.sin(w * 0.5) * 0.06, 0);
     applyBindRot(joints.neck, bind.neck, -0.1, 0, 0);
@@ -277,9 +279,10 @@ const DRIVERS = {
   },
 
   roar(joints, bind, t, clip) {
-    const u = Math.min(1, t / (clip.duration || 1.7));
-    const wind = smoothstep(Math.min(1, u * 4.5)); // snaps into roar fast
-    const hold = pulse(t, 0.15, 1.35);
+    const spec = ATTACKS.roar;
+    void clip;
+    const wind = smoothstep(Math.min(1, t / (spec.windup * 0.9)));
+    const hold = t < spec.windup + spec.active ? wind : wind * (1 - smoothstep((t - spec.windup - spec.active) / spec.recover));
     breath(joints, t * 2, 1.4);
 
     applyBindRot(joints.head, bind.head, -0.45 * wind - hold * 0.18, Math.sin(t * 10) * 0.05 * hold, 0);
@@ -299,9 +302,10 @@ const DRIVERS = {
   },
 
   grab(joints, bind, t, clip) {
-    const u = Math.min(1, t / (clip.duration || 2.2));
-    const reach = smoothstep(Math.min(1, u * 1.6));
-    const pull = pulse(t, 1.2, 2.0);
+    const spec = ATTACKS.grab;
+    const reach = smoothstep(Math.min(1, t / spec.windup));
+    const pull = pulse(t, spec.windup - 0.05, spec.windup + spec.active + 0.25);
+    void clip;
     breath(joints, t, 0.8);
 
     applyBindRot(joints.torso, bind.torso, 0.24 * reach - 0.1 * pull, 0.28 * reach, 0);
@@ -321,9 +325,11 @@ const DRIVERS = {
   },
 
   smash(joints, bind, t, clip) {
-    const wind = pulse(t, 0.0, 0.7);
-    const strike = pulse(t, 0.55, 1.15);
-    const recover = smoothstep((t - 1.1) / 0.7);
+    const spec = ATTACKS.smash;
+    const wind = pulse(t, 0.05, spec.windup);
+    const strike = pulse(t, spec.windup - 0.06, spec.windup + spec.active + 0.18);
+    const recover = smoothstep((t - spec.windup - spec.active) / spec.recover);
+    void clip;
     breath(joints, t, 0.6);
 
     // Wind the fist back and up, then swing it forward and down.
@@ -345,9 +351,10 @@ const DRIVERS = {
   },
 
   stomp(joints, bind, t) {
-    const lift = pulse(t, 0.0, 0.7);
-    const slam = pulse(t, 0.55, 1.1);
-    const settle = smoothstep((t - 1.0) / 0.6);
+    const spec = ATTACKS.stomp;
+    const lift = pulse(t, 0.05, spec.windup);
+    const slam = pulse(t, spec.windup - 0.05, spec.windup + spec.active + 0.16);
+    const settle = smoothstep((t - spec.windup - spec.active) / spec.recover);
     breath(joints, t, 0.5);
 
     applyBindRot(joints.R.thigh, bind.R.thigh, -1.0 * lift + 0.35 * slam, 0, -0.1);
