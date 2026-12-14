@@ -133,7 +133,10 @@ export function resetToBind(joints, bind) {
     obj.position.set(b.px, b.py, b.pz);
     obj.rotation.set(b.rx, b.ry, b.rz);
   };
-  apply(joints.root, bind.root);
+  // Root position and yaw are the gameplay transform (spawn, chase, facing).
+  // Only the animated lean/roll components belong to the bind pose.
+  joints.root.rotation.x = bind.root.rx;
+  joints.root.rotation.z = bind.root.rz;
   apply(joints.hips, bind.hips);
   apply(joints.torso, bind.torso);
   apply(joints.neck, bind.neck);
@@ -539,7 +542,8 @@ function buildArmChain(m, side) {
 
   const upper = new THREE.Group();
   upper.name = s < 0 ? 'L_upper' : 'R_upper';
-  upper.position.set(s * 0.08, -0.2, 0.04);
+  // Socket sits in the deltoid. Arm length stays down the local -Y axis.
+  upper.position.set(s * 0.1, -0.12, 0.02);
   shoulder.add(upper);
   add(upper, new THREE.CapsuleGeometry(0.4, 2.35, 8, 14), m.skin, {
     pos: [0, -1.3, 0.08],
@@ -568,9 +572,15 @@ function buildArmChain(m, side) {
   forearm.add(hand);
   fillHand(hand, m, s);
 
-  shoulder.rotation.set(0.12, 0, s * 0.16);
-  upper.rotation.set(0.1, 0, 0);
-  forearm.rotation.set(0.12, 0, 0);
+  // Bind: slight forward hang and outward roll, elbow flexed (not hyperextended).
+  // Hanging-arm axes, +Z forward, +X to the character's right:
+  //   +rotation.x swings the arm toward -Z (backward)
+  //   +rotation.z swings the arm toward +X (character right)
+  //     left arm +Z rolls inward; -Z abducts out/up
+  //     right arm +Z abducts out/up; -Z rolls inward
+  shoulder.rotation.set(-0.06, 0, s * 0.22);
+  upper.rotation.set(0, 0, 0);
+  forearm.rotation.set(-0.22, 0, 0);
 
   return { shoulder, upper, forearm, hand };
 }

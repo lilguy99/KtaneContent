@@ -23,6 +23,7 @@ export function createTitanCombat(titanRoot, joints, animator, colliders, bounds
     decisionCd: 0.5,
     facing: 0,
     hitPlayer: false,
+    touchCd: 0,
   };
 
   const telegraph = new THREE.Mesh(
@@ -42,6 +43,27 @@ export function createTitanCombat(titanRoot, joints, animator, colliders, bounds
   const napeMarker = new THREE.Object3D();
   joints.head.add(napeMarker);
   napeMarker.position.set(0, 0.2, -0.85);
+  const glintMat = new THREE.MeshBasicMaterial({
+    color: 0xff5530,
+    transparent: true,
+    opacity: 0.8,
+    depthWrite: false,
+  });
+  const napeGlint = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), glintMat);
+  napeMarker.add(napeGlint);
+  const legGlintMat = new THREE.MeshBasicMaterial({
+    color: 0xffaa66,
+    transparent: true,
+    opacity: 0.45,
+    depthWrite: false,
+  });
+  [joints.L.shin, joints.R.shin].forEach((shin) => {
+    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), legGlintMat);
+    glint.position.set(0, -0.35, 0.62);
+    shin.add(glint);
+  });
+
+  const WARN = { stomp: 'STOMP', smash: 'SMASH', grab: 'GRAB', roar: 'ROAR' };
 
   function worldPos(obj, out = new THREE.Vector3()) {
     obj.getWorldPosition(out);
@@ -167,15 +189,19 @@ export function createTitanCombat(titanRoot, joints, animator, colliders, bounds
       const total = a.windup + a.active + a.recover;
       faceToward(playerPos.x, playerPos.z, dt, 1.2);
 
+      const pulse = 1 + Math.sin(a.t * 16) * 0.05;
+      let warning = null;
       if (a.t < a.windup) {
         const u = a.t / a.windup;
         const tx = titanRoot.position.x + Math.sin(state.facing) * (a.radius * 0.55);
         const tz = titanRoot.position.z + Math.cos(state.facing) * (a.radius * 0.55);
-        setTelegraph(tx, tz, a.radius * (0.7 + u * 0.35), 0.25 + u * 0.45);
+        setTelegraph(tx, tz, a.radius * (0.7 + u * 0.35) * pulse, 0.4 + u * 0.5);
+        warning = WARN[a.name] || 'ATTACK';
       } else if (a.t < a.windup + a.active) {
         const tx = titanRoot.position.x + Math.sin(state.facing) * (a.radius * 0.55);
         const tz = titanRoot.position.z + Math.cos(state.facing) * (a.radius * 0.55);
-        setTelegraph(tx, tz, a.radius, 0.55);
+        setTelegraph(tx, tz, a.radius * pulse, 0.85);
+        warning = WARN[a.name] || 'ATTACK';
         if (!a.hit) {
           const hit =
             circlesOverlap(playerPos.x, playerPos.z, playerRadius, tx, tz, a.radius * 0.9) ||
@@ -194,8 +220,9 @@ export function createTitanCombat(titanRoot, joints, animator, colliders, bounds
         state.phase = 'idle';
         animator.play('idle');
         state.decisionCd = 0.4 + Math.random() * 0.4;
+        warning = null;
       }
-      return { damage };
+      return { damage, warning };
     }
 
     // Roam / chase
@@ -217,28 +244,36 @@ export function createTitanCombat(titanRoot, joints, animator, colliders, bounds
     }
 
     if (state.decisionCd <= 0 && d < ROAR_RANGE) {
-      state.decisionCd = 1.1 + Math.random() * 0.8;
+      state.decisionCd = 1.15 + Math.random() * 0.7;
       const roll = Math.random();
-      if (d < GRAB_RANGE && roll < 0.28) {
+      if (d < GRAB_RANGE && roll < 0.32) {
         startAttack('grab', 0.45, 0.35, 0.7, 4.2, 22);
-      } else if (d < STOMP_RANGE && roll < 0.55) {
+      } else if (d < STOMP_RANGE && roll < 0.58) {
         startAttack('stomp', 0.55, 0.28, 0.55, 5.2, 28);
-      } else if (d < SMASH_RANGE && roll < 0.78) {
+      } else if (d < SMASH_RANGE && roll < 0.82) {
         startAttack('smash', 0.5, 0.3, 0.65, 6.0, 32);
-      } else if (d < ROAR_RANGE) {
-        startAttack('roar', 0.35, 0.5, 0.6, 8.5, 12);
+      } else if (d < 14 && roll > 0.88) {
+        startAttack('roar', 0.35, 0.5, 0.6, 7.2, 12);
+      } else {
+        state.decisionCd = 0.5;
       }
     }
 
-    // Passive body collision nudge damage when overlapping while chasing
+    glintMat.opacity = 0.55 + Math.sin(state.phaseT * 4) * 0.2;
+    state.phaseT += dt;
+
+    // Body contact hurts, but on a cooldown so it is not a per-frame drain.
+    state.touchCd = Math.max(0, state.touchCd - dt);
     if (
       !state.attack &&
+      state.touchCd <= 0 &&
       circlesOverlap(playerPos.x, playerPos.z, playerRadius, titanRoot.position.x, titanRoot.position.z, TITAN_RADIUS * 0.7)
     ) {
-      damage = Math.max(damage, 5);
+      damage = Math.max(damage, 6);
+      state.touchCd = 1.05;
     }
 
-    return { damage };
+    return { damage, warning: null };
   }
 
   function reset() {
@@ -249,6 +284,8 @@ export function createTitanCombat(titanRoot, joints, animator, colliders, bounds
     state.staggerT = 0;
     state.decisionCd = 1;
     state.facing = 0;
+    state.touchCd = 0;
+    state.phaseT = 0;
     titanRoot.position.set(-2, 0, -2);
     titanRoot.rotation.y = 0.4;
     state.facing = 0.4;

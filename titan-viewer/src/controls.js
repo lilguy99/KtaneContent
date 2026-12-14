@@ -41,6 +41,7 @@ export function createControls({
         prevent(e);
       }
       keys.add(k);
+      if (e.repeat) return;
       if (k === 'Space') {
         edges.jump = true;
         const now = performance.now();

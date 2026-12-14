@@ -25,7 +25,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x12141a);
-scene.fog = new THREE.FogExp2(0x12141a, 0.012);
+scene.fog = new THREE.FogExp2(0x12141a, 0.009);
 
 const camera = new THREE.PerspectiveCamera(78, window.innerWidth / window.innerHeight, 0.1, 220);
 camera.position.set(24, 16, 38);
@@ -49,11 +49,11 @@ key.position.set(12, 28, 16);
 key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048);
 key.shadow.camera.near = 2;
-key.shadow.camera.far = 110;
-key.shadow.camera.left = -40;
-key.shadow.camera.right = 40;
-key.shadow.camera.top = 40;
-key.shadow.camera.bottom = -12;
+key.shadow.camera.far = 150;
+key.shadow.camera.left = -56;
+key.shadow.camera.right = 56;
+key.shadow.camera.top = 56;
+key.shadow.camera.bottom = -28;
 key.shadow.bias = -0.0004;
 scene.add(key);
 
@@ -125,9 +125,9 @@ const ashCount = 120;
 const ashGeo = new THREE.BufferGeometry();
 const ashPos = new Float32Array(ashCount * 3);
 for (let i = 0; i < ashCount; i++) {
-  ashPos[i * 3] = (Math.random() - 0.5) * 36;
-  ashPos[i * 3 + 1] = Math.random() * 14;
-  ashPos[i * 3 + 2] = (Math.random() - 0.5) * 36;
+  ashPos[i * 3] = (Math.random() - 0.5) * 52;
+  ashPos[i * 3 + 1] = Math.random() * 16;
+  ashPos[i * 3 + 2] = (Math.random() - 0.5) * 52;
 }
 ashGeo.setAttribute('position', new THREE.BufferAttribute(ashPos, 3));
 const ash = new THREE.Points(
@@ -164,6 +164,7 @@ const game = createGame({
     titanHpText: document.getElementById('titan-hp-text'),
     dashCd: document.getElementById('dash-cd'),
     attackCd: document.getElementById('attack-cd'),
+    callout: document.getElementById('callout'),
     onModeChange(mode) {
       const play = mode === 'play';
       controls.enabled = !play;
@@ -212,7 +213,7 @@ function animate() {
   const pos = ash.geometry.attributes.position.array;
   for (let i = 0; i < ashCount; i++) {
     pos[i * 3 + 1] += 0.004 + (i % 5) * 0.0004;
-    if (pos[i * 3 + 1] > 10) pos[i * 3 + 1] = 0;
+    if (pos[i * 3 + 1] > 16) pos[i * 3 + 1] = 0;
   }
   ash.geometry.attributes.position.needsUpdate = true;
 

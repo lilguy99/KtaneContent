@@ -212,12 +212,71 @@ body,
 }
 
 .cd-chip {
+  position: relative;
+  overflow: hidden;
   font-size: 0.68rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   padding: 0.28rem 0.55rem;
   border: 1px solid rgba(240, 201, 168, 0.3);
   background: rgba(0, 0, 0, 0.4);
+}
+
+.cd-chip::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: calc(var(--cd, 0) * 100%);
+  background: rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.objective {
+  margin-top: 0.4rem;
+  font-size: 0.68rem;
+  text-align: center;
+  letter-spacing: 0.03em;
+  color: #f0c9a8;
+  opacity: 0.85;
+  line-height: 1.35;
+}
+
+.callout {
+  margin: 0.35rem auto 0;
+  width: fit-content;
+  min-width: 5.5rem;
+  text-align: center;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  padding: 0.28rem 0.7rem;
+  border: 1px solid rgba(255, 120, 80, 0.7);
+  background: rgba(80, 16, 10, 0.78);
+  color: #ffd0c0;
+}
+
+.callout.good {
+  border-color: rgba(125, 206, 160, 0.7);
+  background: rgba(12, 40, 28, 0.78);
+  color: #d8ffe8;
+}
+
+.callout.hurt {
+  border-color: rgba(255, 80, 60, 0.85);
+  background: rgba(90, 10, 8, 0.82);
+  color: #ffe0d8;
+}
+
+#app.hurt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 16;
+  background: radial-gradient(circle at center, transparent 42%, rgba(150, 18, 12, 0.5) 100%);
 }
 
 .hint-desktop {
