@@ -29,10 +29,13 @@ export function resolveCircleAabb(x, z, radius, box) {
 export function resolveWorld(x, z, radius, colliders, boundsRadius) {
   let px = x;
   let pz = z;
-  for (let i = 0; i < colliders.length; i++) {
-    const r = resolveCircleAabb(px, pz, radius, colliders[i]);
-    px = r.x;
-    pz = r.z;
+  // Multi-pass so sliding along corners / stacked AABBs doesn't leave the circle inside
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 0; i < colliders.length; i++) {
+      const r = resolveCircleAabb(px, pz, radius, colliders[i]);
+      px = r.x;
+      pz = r.z;
+    }
   }
   const len = Math.hypot(px, pz);
   if (len > boundsRadius - radius) {

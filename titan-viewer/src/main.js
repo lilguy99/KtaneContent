@@ -27,7 +27,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x12141a);
 scene.fog = new THREE.FogExp2(0x12141a, 0.012);
 
-const camera = new THREE.PerspectiveCamera(32, window.innerWidth / window.innerHeight, 0.1, 220);
+const camera = new THREE.PerspectiveCamera(78, window.innerWidth / window.innerHeight, 0.1, 220);
 camera.position.set(24, 16, 38);
 
 const controls = new OrbitControls(camera, canvas);
@@ -85,6 +85,7 @@ scene.add(underGlow);
 
 const map = createDistrictMap();
 scene.add(map.root);
+map.root.updateMatrixWorld(true);
 
 const { root: titan, joints, bind } = createRiftTitan();
 titan.position.y = 0;
@@ -148,6 +149,7 @@ const game = createGame({
   joints,
   animator,
   colliders: map.colliders,
+  occluders: map.occluders,
   boundsRadius: map.bounds.radius,
   ui: {
     root: appEl,
@@ -168,6 +170,8 @@ const game = createGame({
       if (!play) {
         animator.play('idle');
         setActive('idle');
+        camera.fov = 32;
+        camera.updateProjectionMatrix();
         camera.position.set(24, 16, 38);
         controls.target.set(0, 9.5, 0);
         controls.update();
